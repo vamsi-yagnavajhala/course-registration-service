@@ -16,17 +16,18 @@ Recording starts from the prompt that followed the request to keep this record (
 
 | # | Date | Prompt (short) | Decision | Verification |
 |---|------|----------------|----------|--------------|
-| 1 | 2026-12-12 | Use the public GitHub repo for the project | Pending review | PR review of `docs/AI-Use-Record.md` |
-| 2 | 2026-12-12 | Generate a design doc from the assignment and my design decisions | Edited | Author reviewed the gap list and outline (see prompt 3) |
-| 3 | 2026-12-12 | Answers to the gap questions and outline changes | Edited | Author reviewed `docs/DESIGN.md` (see prompt 4) |
-| 4 | 2026-12-12 | Change invalid-ID message, centralize messages, recheck design | Edited | Author answered the open items (see prompt 5) |
-| 5 | 2026-12-12 | Answers to the recheck open items | Accepted | Author reviewed `docs/DESIGN.md` (see prompt 6) |
-| 6 | 2026-12-12 | Change skip, not-enrolled and unexpected-error outcomes | Accepted | Author reviewed `docs/DESIGN.md` (see prompt 7) |
-| 7 | 2026-12-12 | Rename outcome, expand concurrency tests | Edited | Author rewrote the 10.2 FIFO assertion by hand (see prompt 8) |
-| 8 | 2026-12-12 | Record the manual 10.2 edit, final review, lock design | Accepted (design locked) | Full reread of `docs/DESIGN.md`; author lock decision |
-| 9 | 2026-12-12 | Implement the locked design (code, tests, docs) | Pending review | `mvn clean package` (149 tests, 0 failures); scripted jar session; mutation check of the concurrency tests |
-| 10 | 2026-12-12 | Approve the open choices, commit the code to the PR | Pending review | `git status`, `mvn clean package` before committing; push result |
-| 11 | 2026-12-12 | Code review changes: quiet optional diagnostics, learner label, help at start | Pending review | `mvn clean package` (158 tests, 0 failures); jar run with normal and unusable log path |
+| [1](#prompt-1) | 2026-12-12 | Use the public GitHub repo for the project | Accepted | PR review of Git Repo |
+| [2](#prompt-2) | 2026-12-12 | Generate a design doc from the assignment and my design decisions | Edited | Author reviewed the gap list and outline (see prompt 3) |
+| [3](#prompt-3) | 2026-12-12 | Answers to the gap questions and outline changes | Edited | Author reviewed `docs/DESIGN.md` (see prompt 4) |
+| [4](#prompt-4) | 2026-12-12 | Change invalid-ID message, centralize messages, recheck design | Edited | Author answered the open items (see prompt 5) |
+| [5](#prompt-5) | 2026-12-12 | Answers to the recheck open items | Accepted | Author reviewed `docs/DESIGN.md` (see prompt 6) |
+| [6](#prompt-6) | 2026-12-12 | Change skip, not-enrolled and unexpected-error outcomes | Accepted | Author reviewed `docs/DESIGN.md` (see prompt 7) |
+| [7](#prompt-7) | 2026-12-12 | Rename outcome, expand concurrency tests | Edited | Author rewrote the 10.2 FIFO assertion by hand (see prompt 8) |
+| [8](#prompt-8) | 2026-12-12 | Record the manual 10.2 edit, final review, lock design | Accepted (design locked) | Full reread of `docs/DESIGN.md`; author lock decision |
+| [9](#prompt-9) | 2026-12-12 | Implement the locked design (code, tests, docs) | Edited | `mvn clean package` (149 tests, 0 failures); scripted jar session; mutation check of the concurrency tests |
+| [10](#prompt-10) | 2026-12-12 | Approve the open choices, commit the code to the PR | Accepted | `git status`, `mvn clean package` before committing; push result |
+| [11](#prompt-11) | 2026-12-12 | Code review changes: quiet optional diagnostics, learner label, help at start | Edited | `mvn clean package` (158 tests, 0 failures); jar run with normal and unusable log path |
+| [12](#prompt-12) | 2026-12-12 | Final test-coverage check, record updates, merge request | Accepted | Test names checked against the assessment list; last `mvn clean package` (158 tests, 0 failures) |
 
 ---
 
@@ -52,13 +53,13 @@ Context: this answered the AI's question about which repository should hold the 
 - Files: `docs/AI-Use-Record.md` (created).
 - Decisions: the record lives in the project repo under `docs/`, one section per prompt.
 
-**Decision:** Pending. To be marked accepted, edited, or rejected after review of the pull request.
+**Decision:** Accepted.
 
 **Verification:**
 
 - Checked that the file sits at `docs/AI-Use-Record.md` and renders as Markdown on GitHub.
 - Checked that the pull request changes only this one file.
-- Final check: author review of the pull request.
+- PR review of Git Repo.
 
 ---
 
@@ -457,7 +458,7 @@ Attachment: the assignment PDF, "Focused AI-Assisted Engineering Assessment: Cou
 - Files changed: `README.md`, `.gitignore`, `docs/DESIGN.md` (status line only), `docs/AI-Use-Record.md` (this entry and its table row only).
 - Decisions: implementation follows the locked design; the open points listed above.
 
-**Decision:** Pending review.
+**Decision:** Edited. The author reviewed the code and asked for changes, which were made in prompt 11 (quiet optional diagnostics, the `Learner ID: %d (Name: %s)` status label, and help text at start-up). The author approved the open choices listed above. See prompts 10 and 11.
 
 **Verification:**
 
@@ -488,7 +489,7 @@ Attachment: the assignment PDF, "Focused AI-Assisted Engineering Assessment: Cou
 - Files: all files listed under prompt 9, plus this entry in `docs/AI-Use-Record.md`.
 - Decisions: the author accepted the open choices listed under prompt 9 (including `learnerId` 0, `parseInt` ID parsing, silent fallback when the log file cannot open, non-final service classes, no goodbye at end of input, and `target/` in `.gitignore`).
 
-**Decision:** Pending review. To be marked after the author reviews the code.
+**Decision:** Accepted. The code was committed to the PR, and the author reviewed it (see prompt 11).
 
 **Verification:**
 
@@ -536,7 +537,7 @@ Attachment: the assignment PDF, "Focused AI-Assisted Engineering Assessment: Cou
 - Files changed: `src/main/java/com/courseregistration/cli/{Diagnostics,RegistrationCli,Main}.java`, `src/main/java/com/courseregistration/message/StatusText.java`, `src/test/java/com/courseregistration/cli/RegistrationCliTest.java`, `docs/DESIGN.md`, `README.md`, `docs/AI-Use-Record.md`.
 - Decisions: diagnostics are best effort and optional; status block uses the ID/Name label; help is shown at start-up.
 
-**Decision:** Pending review.
+**Decision:** Edited. The author's review comments changed the code from prompt 9, and all of them were applied. The author then confirmed that everything looks good (see prompt 12).
 
 **Verification:**
 
@@ -544,6 +545,45 @@ Attachment: the assignment PDF, "Focused AI-Assisted Engineering Assessment: Cou
 - First run after the change failed one test, `helpTextAlsoShownAtStartWhenInputIsEmpty`. The cause was my test helper adding a blank input line, not the CLI. Fixed the helper and reran: all pass.
 - Ran the built jar twice: normally (help line first, status uses the ID/Name labels, log file created), and in a folder where `logs` is a plain file so the log cannot be created. The second run worked normally, printed nothing extra and exited with code 0.
 - Final check: author review.
+
+---
+
+## Prompt 12
+
+**Date:** 2026-12-12
+
+**Prompt:**
+
+> Everything looks good now. Make sure the test suite covers all below scenarios (from the assessment pdf) one last time
+>
+> Tests cover available capacity, full capacity, duplicate requests, FIFO promotion, prerequisite failure, and invalid or repeated drops. If the starter uses concurrent requests, preserve its transaction or locking pattern and add a focused concurrency test where practical.
+>
+> If no issues found for above test suite , make below changes in AI-Use-Record
+>
+> 1. Have links updated from Summary table to the actual prompts in the same document , meaning clcking of 1 should go to Prompt 1, clicking on 8 should go to Prompt 8.
+> 2. Update Entry 1 Decision as Accepted and Verification as "PR review of Git Repo"
+> 3. Update Entries 9 , 11 as Edited and 10 and this current prompt as Accepted
+>
+> Once AI-Use-Record is updated, create a merge request for this PR branch to main branch
+
+**AI response / summary:**
+
+- Checked the test suite against each scenario in the assessment PDF. All are covered: available capacity, full capacity, duplicate requests, FIFO promotion, prerequisite failure, invalid or repeated drops, and concurrency. The starter project had no code, so there was no existing locking pattern to keep. The service uses `synchronized` methods, and the two concurrency tests check it. Found no gaps, so made no test changes.
+- Updated this record: the `#` column of the summary table now links to each prompt section, entry 1 is Accepted with verification "PR review of Git Repo", entries 9 and 11 are Edited, entries 10 and 12 (this entry) are Accepted.
+- A pull request from this branch to `main` already exists (PR 2), so no new one was created. See the thread reply.
+
+**Files / decisions informed:**
+
+- Files: `docs/AI-Use-Record.md`.
+- Decisions: the decisions on entries 1, 9, 10, 11 and 12 as given by the author.
+
+**Decision:** Accepted.
+
+**Verification:**
+
+- Listed the executed tests from the last `mvn clean package` run (158 executions, 0 failures, no source changes since) and matched each PDF scenario to its test methods.
+- Checked the table links resolve to the `## Prompt N` headings (GitHub anchors `#prompt-N`).
+- Final check: PR review.
 
 ---
 
