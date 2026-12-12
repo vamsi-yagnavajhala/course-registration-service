@@ -24,6 +24,8 @@ Recording starts from the prompt that followed the request to keep this record (
 | 6 | 2026-12-12 | Change skip, not-enrolled and unexpected-error outcomes | Accepted | Author reviewed `docs/DESIGN.md` (see prompt 7) |
 | 7 | 2026-12-12 | Rename outcome, expand concurrency tests | Edited | Author rewrote the 10.2 FIFO assertion by hand (see prompt 8) |
 | 8 | 2026-12-12 | Record the manual 10.2 edit, final review, lock design | Accepted (design locked) | Full reread of `docs/DESIGN.md`; author lock decision |
+| 9 | 2026-12-12 | Implement the locked design (code, tests, docs) | Pending review | `mvn clean package` (149 tests, 0 failures); scripted jar session; mutation check of the concurrency tests |
+| 10 | 2026-12-12 | Approve the open choices, commit the code to the PR | Pending review | `git status`, `mvn clean package` before committing; push result |
 
 ---
 
@@ -367,6 +369,130 @@ Attachment: the assignment PDF, "Focused AI-Assisted Engineering Assessment: Cou
 - Reread `docs/DESIGN.md` end to end against the PDF's design-spec deliverables and acceptance criteria, and against the author's answers in prompts 2 to 8.
 - Rechecked the arithmetic in 10.1 (5 + 3 + 12 = 20 learners; 40 results) and the deterministic asserts in 10.2.
 - Searched for leftover names (`extraMessages`, `NOT_ENROLLED_NOR`, `not found`). None remain.
+
+---
+
+## Prompt 9
+
+**Date:** 2026-12-12
+
+**Prompt:**
+
+> I have generated below coding prompt from Claude based on our design decision. Go ahead and execute below coding prompt
+>
+> Implement the Course Registration Service (CS201). The design in docs/DESIGN.md is locked.
+>
+> Repository: https://github.com/vamsi-yagnavajhala/course-registration-service
+> Branch: claude/project-thread-3ap2ju (the branch of the open PR)
+>
+> SOURCE OF TRUTH
+> Read docs/DESIGN.md, docs/AI-Use-Record.md and README.md fully before writing any code. Follow the design exactly: scope, rules, message text, check order, invariants, data model (including RegistrationResult with learnerId and followUps) and tests. Do not add features, frameworks or runtime dependencies. If the assignment PDF is available, check its acceptance criteria and deliverables too.
+> If something in the design is wrong, contradictory or cannot be implemented reliably, stop and ask me. Do not silently deviate.
+>
+> TECHNOLOGY
+> - Java 17, Maven, JUnit 5, in-memory state only.
+> - Packages: com.courseregistration.{cli, service, model, message}.
+> - mvn package must produce a jar that runs with java -jar.
+>
+> BUILD ORDER
+> 1. pom.xml, model classes, Outcome catalog and status constants.
+> 2. LearnerRegistry, PrerequisiteRule, RegistrationService.
+> 3. RegistrationCli and Main, including diagnostics logging.
+> 4. All tests in section 10, including 10.1 and 10.2, plus an invariant helper.
+> 5. docs/LEARNER-REGISTRY.md; in README.md keep the existing Documentation section, add a link to the registry doc, and add build, run and test commands plus a sample session; add logs/ to .gitignore.
+> Run the tests after steps 2, 3 and 4 and fix failures before moving on.
+>
+> DECISIONS FOR POINTS THE DESIGN LEAVES OPEN (approved by me)
+> - Registry: IDs 1-15 have CS101 and CS102. IDs 16-17 have CS101 only, 18-19 CS102 only, 20 has neither.
+> - The CLI shows a "> " prompt, as in the section 11 example. Keep that string in the message package.
+> - End of input without "exit" ends the session cleanly.
+> - Extra arguments: for enroll and drop, treat the whole remainder as the ID, so "enroll 1 2" reports "1 2 is not registered as a learner." For status, help and exit with arguments, report unknown command.
+> - Diagnostics logger: create logs/ if missing and set useParentHandlers to false, so no stack trace reaches the console. Tests must write their log to a temporary directory.
+>
+> CONCURRENCY TEST NOTES (10.1 and 10.2)
+> - Implement the asserts exactly as written in the design. For FIFO in 10.2, rely on the final status() order, the followUps learner IDs and the per-snapshot prefix/suffix check, never on the order threads record their results.
+> - Assertion failures in worker or reader threads do not fail a JUnit test by themselves. Collect them in a thread-safe list and assert it is empty at the end.
+> - Stop the reader thread with a volatile flag after the done-latch completes. Use latch timeouts so a deadlock fails the test instead of hanging it.
+> - Run each concurrency test 50 times, each with a fresh service.
+>
+> VERIFICATION
+> - Run mvn clean test and mvn package. Report the real test count and result.
+> - Run the jar with a scripted session: fill seats and waitlist, a rejected request, a drop with promotion, a re-enroll after drop, bad input, exit. Show the output.
+> - Give me a table mapping each requirement in section 10 to its test method.
+> - If Maven or a dependency cannot run in your environment, say so plainly. Never report a test as passing unless you ran it.
+>
+> AI USE RECORD (docs/AI-Use-Record.md)
+> - Add Prompt 9 using the file's template and add its row to the summary table. Record this prompt's exact text, your response summary, files and decisions informed, and verification with actual commands and results.
+> - Set Prompt 9's decision to "Pending review". I will tell you whether it is Accepted, Edited or Rejected.
+> - Do not change earlier entries.
+> - Log every later prompt in this thread the same way, including bug fixes and review changes.
+> - In docs/DESIGN.md, change only the status line, to say the design is locked and implemented. Change nothing else in the design.
+>
+> GIT
+> Do not commit, push, merge or change the PR until I review and approve. When you finish, list the files created or changed and anything you could not complete.
+
+**AI response / summary:**
+
+- Built the Java 17 / Maven / JUnit 5 CLI exactly as the locked design describes, in packages `cli`, `service`, `model` and `message`. No runtime dependencies were added (JUnit is test scope only).
+  - `message`: the `Outcome` enum (every message template, type and status flag), `OutcomeType`, and `StatusText` (status lines and the `"> "` prompt).
+  - `model`: `Learner`, `CourseOffering`, `OfferingStatus` (immutable snapshot), `RegistrationResult` (outcome, learnerId, message, followUps).
+  - `service`: `LearnerRegistry` (seeded 20 learners), `PrerequisiteRule`, and `RegistrationService` (`synchronized` enroll, drop, status; private promote).
+  - `cli`: `RegistrationCli` (command loop), `Diagnostics` (log file in `logs/`, no console handler), `Main`.
+- Wrote 149 test executions in 6 test classes covering every row of design section 10, including the 20-thread parallel enroll test (10.1) and the mixed drop and enroll test with a snapshot reader (10.2), each repeated 50 times. Test helpers: `Invariants` (invariants 1 to 7), `Race` (latch-synchronized threads, collected errors, timeouts), `Fixtures`.
+- Added `docs/LEARNER-REGISTRY.md`, expanded `README.md` (registry link, build, run, test, sample session), added `logs/` to `.gitignore`, and changed only the status line of `docs/DESIGN.md`.
+- Applied the approved open points: registry data, `"> "` prompt, clean end at end of input, whole remainder of the line as the ID for enroll and drop, unknown command for arguments on status, help and exit, diagnostics logger with `useParentHandlers` false and temp-folder logs in tests.
+- Small choices the design left open, for the author to confirm:
+  - `RegistrationResult.learnerId` is 0 when no registered learner is involved.
+  - IDs are read with `Integer.parseInt`, so `007` and `+3` are accepted as learners 7 and 3.
+  - If the log file cannot be opened, the CLI continues and drops diagnostics silently, because the message catalog has no message for it.
+  - `RegistrationService` and `PrerequisiteRule` are not final, so tests can stub them (the design's "service stub" and injected rule).
+  - At end of input without `exit`, the CLI prints a line break and no goodbye.
+  - Added `target/` to `.gitignore` (not requested).
+- Nothing was committed, pushed or merged.
+
+**Files / decisions informed:**
+
+- Files created: `pom.xml`; under `src/main/java/com/courseregistration/`: `message/{Outcome,OutcomeType,StatusText}`, `model/{Learner,CourseOffering,OfferingStatus,RegistrationResult}`, `service/{LearnerRegistry,PrerequisiteRule,RegistrationService}`, `cli/{RegistrationCli,Diagnostics,Main}`; under `src/test/java/com/courseregistration/`: `service/RegistrationServiceTest`, `service/LearnerRegistryTest`, `cli/RegistrationCliTest`, `message/OutcomeTest`, `concurrency/ParallelEnrollTest`, `concurrency/MixedDropEnrollTest`, and helpers `testsupport/{Fixtures,Invariants,Race}`; `docs/LEARNER-REGISTRY.md`.
+- Files changed: `README.md`, `.gitignore`, `docs/DESIGN.md` (status line only), `docs/AI-Use-Record.md` (this entry and its table row only).
+- Decisions: implementation follows the locked design; the open points listed above.
+
+**Decision:** Pending review.
+
+**Verification:**
+
+- `mvn test` after the service classes: first run failed one test (`skipPolicy_ineligibleHead...`). The cause was a bug in my test helper `Invariants.transitionViolations` (it treated a skipped head as an out-of-order promotion), not in the service. Fixed the helper, reran: pass.
+- `mvn clean package`: 149 tests run, 0 failures, 0 errors, 0 skipped, BUILD SUCCESS, jar `target/course-registration-service-1.0.0.jar`. (RegistrationCliTest 11, ParallelEnrollTest 50, MixedDropEnrollTest 50, OutcomeTest 5, RegistrationServiceTest 31, LearnerRegistryTest 2.)
+- Mutation check of the concurrency tests: removed `synchronized` from the service methods, then ran the two concurrency test classes three times. Each run failed (37, 38 and 36 of 100 repetitions), so the tests do detect races. Restored the code and confirmed `synchronized` was back.
+- Ran the jar with a scripted session (fill 5 seats and 3 waitlist places, waitlist full, prerequisite failure, duplicate, drop with promotion, re-enroll after drop, waitlisted drop, repeated drop, bad input, status, exit): output matched the design messages, exit code 0, `logs/course-registration.log` created. Ran the README sample session and an end-of-input session the same way.
+- Built and ran on JDK 21 with `--release 17`. JDK 17 itself was not available here, so it was not run on 17.
+- Final check: author review.
+
+---
+
+## Prompt 10
+
+**Date:** 2026-12-12
+
+**Prompt:**
+
+> I am ok with choices made above, commit these changes in the same pull request into git , so that I can review the code
+
+**AI response / summary:**
+
+- Treated this as the author's approval to commit and push the uncommitted work from prompt 9 to the existing PR branch. Prompt 9 stays "Pending review" because the author is committing the code in order to review it.
+- Fetched the branch first to check for new commits, reran `mvn clean package`, then committed all the files and pushed them to `claude/project-thread-3ap2ju` (PR 2). Made no code changes.
+
+**Files / decisions informed:**
+
+- Files: all files listed under prompt 9, plus this entry in `docs/AI-Use-Record.md`.
+- Decisions: the author accepted the open choices listed under prompt 9 (including `learnerId` 0, `parseInt` ID parsing, silent fallback when the log file cannot open, non-final service classes, no goodbye at end of input, and `target/` in `.gitignore`).
+
+**Decision:** Pending review. To be marked after the author reviews the code.
+
+**Verification:**
+
+- Checked `git status` before committing and that the push succeeded (see the commit on PR 2).
+- Reran `mvn clean package` before committing, with the result reported in the thread.
 
 ---
 

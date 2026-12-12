@@ -1,6 +1,6 @@
 # Design: Course Waitlist Service (CS201)
 
-Status: **locked** on 2026-12-12 after author review. Implementation has not started.
+Status: **locked and implemented** (design locked 2026-12-12 after author review).
 
 ## 1. Overview and scope
 
