@@ -314,3 +314,21 @@ The README will link to `docs/LEARNER-REGISTRY.md`, so a tester can pick eligibl
 - **Dropping is permanent.** There is no way to undo an accidental drop. This follows the stated rules but may be strict for real use.
 - **No waitlist notification.** A learner turned away because the waitlist was full is not remembered and must retry by hand.
 - **No authentication.** Anyone at the CLI can enroll or drop any learner ID. Identity integration is out of scope.
+
+  ## 12. Trade-offs, limitations and follow-up risks
+
+- **In-memory only.** All state is lost on exit. That is acceptable for this prototype. A real service would need persistence, and transactions around drop plus promote.
+- **Coarse locking.** `synchronized` on the whole service is simple and correct for one offering, but it would become a bottleneck across many offerings. Per-offering locks or database transactions would replace it.
+- **Fixed registry and rule.** Learners, prerequisite and capacity are constants. Changing them needs a code change. That is deliberate, since the assignment rules out a policy engine.
+- **Skip policy is effectively unreachable** in the running program (A9). Its only evidence is a test with an injected rule.
+- **Dropping is permanent.** There is no way to undo an accidental drop. This follows the stated rules but may be strict for real use.
+- **No waitlist notification.** A learner turned away because the waitlist was full is not remembered and must retry by hand.
+- **No authentication.** Anyone at the CLI can enroll or drop any learner ID. Identity integration is out of scope.
+
+Found during implementation:
+
+- **Lenient ID parsing.** IDs are read with `Integer.parseInt`, so `007` and `+3` are accepted as learners 7 and 3. This is harmless, but stricter input checking would reject them.
+- **Diagnostics can be lost silently.** Diagnostics are optional by design. If the log file cannot be created or written, the CLI keeps running, but the details of any unexpected error are lost and nothing tells the user or operator.
+- **Two learner formats.** Action messages show `Learner 1 (learner_1)`, while the status block shows `Learner ID: 1 (Name: learner_1)`. This was a deliberate review decision, but scripts that read the output must handle both.
+- **Not run on JDK 17.** The code is compiled with `--release 17`, which checks it against the Java 17 API, but it has only been built and run on JDK 21.
+- **No line-coverage measurement.** All tests pass and every scenario in section 10 has tests, but no coverage tool (such as JaCoCo) was run, so untested branches are not measured.
