@@ -16,6 +16,7 @@ Recording starts from the prompt that followed the request to keep this record (
 | # | Date | Prompt (short) | Decision | Verification |
 |---|------|----------------|----------|--------------|
 | 1 | 2026-12-12 | Use the public GitHub repo for the project | Pending review | PR review of `docs/AI-Use-Record.md` |
+| 2 | 2026-12-12 | Generate a design doc from the assignment and my design decisions | Pending review | Gaps checked against the assignment PDF; outline awaiting author review |
 
 ---
 
@@ -43,6 +44,60 @@ Context: this answered the AI's question about which repository should hold the 
 - Checked that the file sits at `docs/AI-Use-Record.md` and renders as Markdown on GitHub.
 - Checked that the pull request changes only this one file.
 - Final check: author review of the pull request.
+
+---
+
+## Prompt 2
+
+**Date:** 2026-12-12
+
+**Prompt:**
+
+> Generate a design doc md file for attached project assignment.
+> In addition to the document, refer below design decisions and assumptions while generating the prompt. If there are any contradictions between my decision and attached document, get clarification before proceeding.
+>
+> We are going to have a global learner registry set by default with below details
+>
+> learnerID - will be an integer with 1 to 20,
+> learnerName - will be set as learner_<id>
+> coursesCompleted - assign CS101, CS102 courses as fixed values and making sure atleast 15 of them have should have both courses
+>
+> Below are the features I will be creating for a single course offering:
+> enroll - will be accepting learnerID and displays the response as "<learnerName> is enrolled." drop - will be accepting learnerID as input and display the text: "<learnerName> is dropped." Learner name is retrieved from global registry data. promote (FIFO waitlist promotion) - This will be called from drop as one of the eligible learner drops, automatically next eligible waitlisted learner will be promoted from waitlist to enrolled state based on in memory data. As this method is called in conjunction with drop, additional message "<learnerName> is enrolled" should be added next to dropped message.
+>
+> Rules / Assumptions:
+>
+> Learner should be available in global learning registry and satisfy a pre-requisite rule such as prior completion of foundation course If eligible, then learner can enroll If not eligible, then learner should be informed about pre-requisite rule and will not be enrolled nor added to waitlist. To maintain single unique enrollment for a single learner, our assumption is, learner is registered uniquely prior to applying for enrollment and have a unique learnerID. An eligible learner once enrolled cannot join the waitlist again for the single course offered Enrollment is allowed with a predetermined capacity and once enrollment capacity is reached, learners will be moved to predetermined waitlist capacity. We are going with an assumption of 5 enrollments and 3 waitlist requests. Once an enrolled learner dropped, eligible waitlist learner will be enrolled in FIFO order.
+> Pre-requisite course is set as CS101,CS102 and current course is CS201.
+> Dropped learner cannot enroll again.
+> Dropping a waitlisted learner removed them from the waitlist queue and they cannot re-enroll.
+> If learner can't join a wailist with an error, they can join back once waitlisting opens at a later stage if available (meaning earlier learner's dropped).
+>
+> Technology
+> I am going to use Java for development, Maven for build purposes and Junit as testing framework during development. I am not going to build any frontend and use Java CLI as suggested in the pdf document.
+>
+> Before you create any design document, share me the sections that will be created as part of this design, I will review and update, accordingly design document can be created.
+>
+> Don't implement any of this design yet, as we are still reviewing and finalizing the design.
+
+Attachment: the assignment PDF, "Focused AI-Assisted Engineering Assessment: Course Waitlist".
+
+**AI response / summary:**
+
+- Read the assignment PDF and compared it with the design decisions above. Found no direct contradiction, but listed gaps the assignment requires to be stated:
+  - The skip-or-retain policy for an ineligible learner at the front of the waitlist (required by the assignment, even though the stated rules keep ineligible learners out of the waitlist).
+  - Whether the prerequisite needs both CS101 and CS102, and the exact course data for the learners who do not have both.
+  - Messages for the waitlisted case, a full waitlist, duplicate enroll requests, a dropped learner trying again, an unknown or invalid learner ID, and repeated or invalid drops.
+  - The CLI shape (an interactive session is needed so in-memory state lasts across commands), the concurrency approach, and the Java version.
+- Proposed a section outline for `docs/DESIGN.md` and asked for review before writing it.
+- Wrote no design document and no Java code.
+
+**Decision:** Pending. To be updated after the author answers the questions and reviews the outline.
+
+**Verification:**
+
+- Checked each assignment acceptance criterion and deliverable against the stated decisions by hand.
+- Final check: author review of the questions and the outline.
 
 ---
 
