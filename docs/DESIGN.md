@@ -1,0 +1,240 @@
+# Design: Course Waitlist Service (CS201)
+
+Status: design under review. No code has been written yet.
+
+## 1. Overview and scope
+
+This service handles one slice of course registration for a single course offering, **CS201**:
+
+- **enroll** a learner when a seat is free, or put them on the waitlist when the course is full;
+- **drop** an enrolled or waitlisted learner;
+- **promote** the earliest eligible waitlisted learner when an enrolled learner drops (FIFO).
+
+The assignment ships no starter project, so this is the "minimal CLI fallback": a Java 17 command-line program, built with Maven and tested with JUnit 5, with all state kept in memory.
+
+**In scope:** one offering, enroll, drop, FIFO promotion, prerequisite check, clear results for invalid and duplicate requests, focused tests.
+
+**Out of scope** (per the assignment): frontend, course catalog, multiple offerings or terms, payments, identity integration, a database or any persistence, deployment, and a configurable policy engine.
+
+## 2. Assumptions and policies
+
+| # | Assumption / policy |
+|---|---------------------|
+| A1 | Learners are pre-registered in a fixed, global learner registry. Each has a unique integer `learnerId` (1 to 20), a name `learner_<id>`, and a set of completed courses. The registry does not change while the program runs. |
+| A2 | **Prerequisite rule:** a learner may take CS201 only if they have completed **both CS101 and CS102**. |
+| A3 | Prerequisite is checked when the learner asks to enroll. A learner who fails it is told the rule and is **neither enrolled nor waitlisted**. |
+| A4 | **Capacity:** 5 enrolled seats, 3 waitlist slots. These are fixed constants, not configuration. |
+| A5 | A learner holds at most one place: enrolled **or** waitlisted, never both, and never twice in either. |
+| A6 | A learner who drops (from enrolled or from the waitlist) **cannot enroll or rejoin the waitlist again**. |
+| A7 | A learner turned away because the waitlist was full is not recorded anywhere. They may try again later if a slot opens. |
+| A8 | **Promotion:** when an enrolled learner drops, the learner at the head of the waitlist is enrolled (FIFO). Dropping a waitlisted learner frees a waitlist slot and does not promote anyone. |
+| A9 | **Ineligible learner at the head of the waitlist (skip policy):** eligibility is re-checked at promotion. A learner who no longer meets the prerequisite is **skipped and removed** from the waitlist, and the next learner is checked. Under A1 to A3 this cannot happen in the running program, because ineligible learners never reach the waitlist and the registry is fixed. The rule is kept as a safeguard and is exercised only by a test (see section 10). |
+| A10 | The CLI runs as one interactive session. All state is lost when it exits. |
+
+The learner registry data (which learners have which courses) is listed in a separate file, `docs/LEARNER-REGISTRY.md`, linked from the README. It is added during implementation.
+
+## 3. Service boundary and components
+
+```
+ stdin/stdout
+     |
+ +---v-----------+      +----------------------+      +-----------------+
+ | RegistrationCli| ---> | RegistrationService  | ---> | LearnerRegistry |
+ | (parse, print) |      | (rules, state)       |      | (seeded, fixed) |
+ +---------------+       +----------------------+      +-----------------+
+                               |   uses
+                               v
+                         PrerequisiteRule
+```
+
+- **`Main`** builds the `LearnerRegistry`, the `RegistrationService` for CS201 and the `RegistrationCli`, then starts the CLI loop. **The learner registry is seeded inside the CLI program at start-up**: it holds the 20 learners described in `docs/LEARNER-REGISTRY.md`, created in code. Nothing is read from files or a database.
+- **`RegistrationCli`** reads one command per line until `exit`, calls the service, and prints the result message. After every successful enroll or drop it also prints the current status. It holds no business rules.
+- **`RegistrationService`** is the service boundary. It owns the offering's state and applies every rule in section 2. It returns a result object and never prints.
+- **`LearnerRegistry`** is a read-only lookup of learners by ID.
+- **`PrerequisiteRule`** answers "does this learner meet the prerequisite?" (CS101 and CS102). It is one small class, not a policy engine. The service takes it in its constructor so a test can swap in a different rule to exercise A9.
+
+Suggested package layout: `com.courseregistration.cli`, `com.courseregistration.service`, `com.courseregistration.model`.
+
+## 4. Data model
+
+| Type | Fields | Notes |
+|------|--------|-------|
+| `Learner` | `int id`, `String name`, `Set<String> completedCourses` | Immutable record. |
+| `CourseOffering` | `String courseCode` ("CS201"), `int seatCapacity` (5), `int waitlistCapacity` (3) | Immutable. |
+| Offering state, inside `RegistrationService` | `LinkedHashSet<Integer> enrolled` | Enrollment order kept for display. |
+| | `LinkedHashSet<Integer> waitlist` | Insertion order is the FIFO order. Gives O(1) "contains", O(1) removal from the middle (a waitlisted learner dropping), and the head via the iterator. |
+| | `Set<Integer> dropped` | Learners who have dropped. Blocks re-enrollment (A6). |
+| `RegistrationResult` | `Outcome outcome`, `String message`, `List<String> extraMessages` | `extraMessages` holds the promotion or skip lines produced by a drop. |
+| `Outcome` (enum) | `ENROLLED`, `WAITLISTED`, `DROPPED`, `NOT_FOUND`, `INVALID_ID`, `PREREQUISITE_NOT_MET`, `ALREADY_ENROLLED`, `ALREADY_WAITLISTED`, `PREVIOUSLY_DROPPED`, `WAITLIST_FULL`, `NOT_REGISTERED_IN_COURSE` | Tests assert on the outcome and the message. |
+
+A learner's place is derived from the three sets: in `enrolled`, in `waitlist`, in `dropped`, or in none of them.
+
+## 5. Operations and API
+
+### Service methods
+
+```java
+RegistrationResult enroll(int learnerId);
+RegistrationResult drop(int learnerId);
+OfferingStatus status();          // read-only snapshot
+// private: List<String> promote(); called only by drop()
+```
+
+### CLI commands
+
+| Command | Action |
+|---------|--------|
+| `enroll <learnerId>` | Enroll or waitlist the learner. |
+| `drop <learnerId>` | Drop the learner, then promote if a seat opened. |
+| `status` | Print the current status. |
+| `help` | List commands. |
+| `exit` | End the session. |
+
+### Messages
+
+Every message ends with a period. A learner appears as `Learner <id> (<name>)`, for example `Learner 3 (learner_3)`.
+
+**enroll**
+
+| Situation | Message | State change |
+|-----------|---------|--------------|
+| Seat free, eligible | `Learner 3 (learner_3) is enrolled.` | Added to `enrolled` |
+| Course full, waitlist slot free, eligible | `Learner 7 (learner_7) is added to the waitlist (position 2).` | Appended to `waitlist` |
+| Course and waitlist full | `Waitlist is full. Learner 9 (learner_9) is not enrolled or waitlisted.` | None |
+| Fails prerequisite | `Learner 18 (learner_18) does not meet the prerequisite (CS101 and CS102).` | None |
+| Already enrolled | `Learner 3 (learner_3) is already enrolled.` | None |
+| Already waitlisted | `Learner 7 (learner_7) is already on the waitlist.` | None |
+| Dropped earlier | `Learner 3 (learner_3) dropped earlier and cannot re-enroll.` | None |
+| ID not in registry | `Learner 25 not found.` | None |
+| ID missing or not a number | `Invalid learner ID.` | None |
+
+**drop**
+
+| Situation | Message(s) | State change |
+|-----------|------------|--------------|
+| Enrolled, waitlist empty | `Learner 3 (learner_3) is dropped.` | Moved from `enrolled` to `dropped` |
+| Enrolled, waitlist has an eligible learner | `Learner 3 (learner_3) is dropped.` then, on the next line, `Learner 6 (learner_6) is enrolled.` | As above, and the head of `waitlist` moves to `enrolled` |
+| Waitlisted | `Learner 7 (learner_7) is dropped.` | Moved from `waitlist` to `dropped`, no promotion |
+| Already dropped | `Learner 3 (learner_3) has already dropped.` | None |
+| In registry but neither enrolled nor waitlisted | `Learner 4 (learner_4) is not enrolled or waitlisted.` | None |
+| ID not in registry / invalid | `Learner 25 not found.` / `Invalid learner ID.` | None |
+
+The word "promoted" is not printed. A promoted learner is reported with the normal "is enrolled." line.
+
+**Status** (printed after each successful enroll or drop, and by `status`):
+
+```
+CS201 status:
+Enrolled (5/5): Learner 1 (learner_1), Learner 2 (learner_2), Learner 4 (learner_4), Learner 5 (learner_5), Learner 6 (learner_6).
+Waitlist (1/3): Learner 7 (learner_7).
+```
+
+"Successful" means the outcome is `ENROLLED`, `WAITLISTED` or `DROPPED`. Rejected requests print only their message.
+
+## 6. Invariants
+
+These hold after every operation, and tests check them:
+
+1. `|enrolled| <= 5` and `|waitlist| <= 3`.
+2. `enrolled`, `waitlist` and `dropped` are pairwise disjoint. A learner has at most one place.
+3. Every learner in `enrolled` or `waitlist` exists in the registry and met the prerequisite when admitted.
+4. If `waitlist` is non-empty, then `|enrolled| == 5`. A seat never stays empty while someone eligible is waiting.
+5. Waitlist order is the order learners joined. Promotion always takes the oldest eligible entry.
+6. A learner in `dropped` never re-enters `enrolled` or `waitlist`.
+7. A rejected request (any outcome other than `ENROLLED`, `WAITLISTED`, `DROPPED`) changes no state.
+
+## 7. Waitlist promotion rule
+
+`promote()` runs inside `drop()` only when the dropped learner was enrolled:
+
+```
+while enrolled.size < seatCapacity and waitlist not empty:
+    head = waitlist.removeFirst()
+    if prerequisiteRule.isSatisfiedBy(head):
+        enrolled.add(head)          -> message "Learner <id> (<name>) is enrolled."
+    else:                           // A9, test-only path
+        (head is not added to dropped; they did not drop)
+                                    -> message "Learner <id> (<name>) is removed from the waitlist: prerequisite not met."
+```
+
+At most one seat opens per drop, so at most one learner is enrolled per call. More than one learner is removed only if some are skipped.
+
+**Example sequence** (all learners eligible):
+
+| Step | Command | Output | Enrolled | Waitlist |
+|------|---------|--------|----------|----------|
+| 1 | `enroll 1` … `enroll 5` | `Learner n (learner_n) is enrolled.` | 1,2,3,4,5 | — |
+| 2 | `enroll 6`, `enroll 7` | `… added to the waitlist (position 1)` / `(position 2)` | 1,2,3,4,5 | 6,7 |
+| 3 | `drop 3` | `Learner 3 (learner_3) is dropped.` / `Learner 6 (learner_6) is enrolled.` | 1,2,4,5,6 | 7 |
+| 4 | `enroll 3` | `Learner 3 (learner_3) dropped earlier and cannot re-enroll.` | unchanged | unchanged |
+| 5 | `drop 7` | `Learner 7 (learner_7) is dropped.` | 1,2,4,5,6 | — |
+
+## 8. Concurrency and persistence approach
+
+- **Persistence:** none. State lives in memory for the life of the CLI session (A10), as the assignment allows.
+- **Concurrency:** the CLI is single-threaded, so requests are naturally serialized. As a cheap safeguard, the public service methods (`enroll`, `drop`, `status`) are `synchronized` on the service instance. Each operation, including drop plus promote, is then atomic, and invariants 1 to 7 hold under concurrent calls. `status()` returns a copied snapshot so callers never see a partial update.
+- One focused concurrency test checks this (section 10). A finer-grained locking scheme is not justified for one offering of 5 seats.
+
+## 9. Error handling and validation
+
+- The CLI parses input. A missing or non-numeric ID gives `Invalid learner ID.` An unknown command gives `Unknown command. Use: enroll <id>, drop <id>, status, help, exit.` Blank lines are ignored. Commands are case-insensitive and surrounding spaces are trimmed.
+- The service validates the ID against the registry (`NOT_FOUND`) before any other check.
+- **Enroll** checks run in this order, and the first failure wins: not found, dropped earlier, already enrolled, already waitlisted, prerequisite, then capacity (seat, then waitlist slot, then waitlist full).
+- **Drop** checks run in this order: not found, already dropped, enrolled, waitlisted, otherwise not registered in the course.
+- No exceptions reach the user for expected cases. Every expected case returns a `RegistrationResult`. Unexpected exceptions are caught in the CLI loop, reported in one line, and the session continues.
+
+## 10. Testing strategy
+
+JUnit 5 tests, run with `mvn test`. Service tests build their own registry and service so each test starts clean.
+
+| Assignment requirement (AC6) | Test(s) |
+|------------------------------|---------|
+| Available capacity | Eligible learner enrolls while seats remain. |
+| Full capacity | 6th eligible learner is waitlisted at position 1. 9th is rejected with "Waitlist is full" and state is unchanged. |
+| Duplicate requests | Re-enrolling an enrolled learner, and re-enrolling a waitlisted learner, create no duplicate and change nothing. |
+| FIFO promotion | Waitlist 6, 7, 8. Dropping an enrolled learner enrolls 6, then 7 on the next drop. |
+| Prerequisite failure | Learners with only CS101, only CS102, or neither are rejected and not waitlisted. |
+| Invalid or repeated drops | Unknown ID, a learner never in the course, a second drop of the same learner: each gives its message and leaves state unchanged. |
+| Re-enroll after drop | A dropped enrolled learner, and a dropped waitlisted learner, cannot enroll again. |
+| Waitlist reopens (A7) | A learner rejected for a full waitlist can join after a waitlisted learner drops. |
+| Drop from waitlist | Removes the learner, no promotion, positions of later learners move up. |
+| Skip policy (A9, test-only) | A test `PrerequisiteRule` marks the head of the waitlist ineligible after it joined. On drop, that learner is removed and the next one is enrolled. |
+| Invariants | A helper asserts invariants 1 to 7 after each step in the tests above. |
+| Concurrency | 20 threads call `enroll` at once for different eligible learners. Exactly 5 are enrolled, exactly 3 are waitlisted, no duplicates. |
+| CLI | Scripted input (enroll, drop, status, bad input, exit) via an in-memory stream. The test checks the printed lines, including status after success only. |
+
+## 11. Build and run
+
+Requirements: JDK 17+, Maven 3.8+.
+
+```bash
+mvn test                                   # run all tests
+mvn package                                # build target/course-registration-service-<version>.jar
+java -jar target/course-registration-service-<version>.jar   # start the interactive CLI
+```
+
+Example session:
+
+```
+> enroll 1
+Learner 1 (learner_1) is enrolled.
+CS201 status:
+Enrolled (1/5): Learner 1 (learner_1).
+Waitlist (0/3): none.
+> enroll 18
+Learner 18 (learner_18) does not meet the prerequisite (CS101 and CS102).
+> exit
+Goodbye.
+```
+
+The README will link to `docs/LEARNER-REGISTRY.md`, so a tester can pick eligible and ineligible IDs.
+
+## 12. Trade-offs, limitations and follow-up risks
+
+- **In-memory only.** All state is lost on exit. That is acceptable for this prototype. A real service would need persistence, and transactions around drop plus promote.
+- **Coarse locking.** `synchronized` on the whole service is simple and correct for one offering, but it would become a bottleneck across many offerings. Per-offering locks or database transactions would replace it.
+- **Fixed registry and rule.** Learners, prerequisite and capacity are constants. Changing them needs a code change. That is deliberate, since the assignment rules out a policy engine.
+- **Skip policy is effectively unreachable** in the running program (A9). Its only evidence is a test with an injected rule.
+- **Dropping is permanent.** There is no way to undo an accidental drop. This follows the stated rules but may be strict for real use.
+- **No waitlist notification.** A learner turned away because the waitlist was full is not remembered and must retry by hand.
+- **No authentication.** Anyone at the CLI can enroll or drop any learner ID. Identity integration is out of scope.

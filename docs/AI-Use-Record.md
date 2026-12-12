@@ -16,7 +16,8 @@ Recording starts from the prompt that followed the request to keep this record (
 | # | Date | Prompt (short) | Decision | Verification |
 |---|------|----------------|----------|--------------|
 | 1 | 2026-12-12 | Use the public GitHub repo for the project | Pending review | PR review of `docs/AI-Use-Record.md` |
-| 2 | 2026-12-12 | Generate a design doc from the assignment and my design decisions | Pending review | Gaps checked against the assignment PDF; outline awaiting author review |
+| 2 | 2026-12-12 | Generate a design doc from the assignment and my design decisions | Edited | Author reviewed the gap list and outline (see prompt 3) |
+| 3 | 2026-12-12 | Answers to the gap questions and outline changes | Pending review | PR review of `docs/DESIGN.md` |
 
 ---
 
@@ -92,12 +93,52 @@ Attachment: the assignment PDF, "Focused AI-Assisted Engineering Assessment: Cou
 - Proposed a section outline for `docs/DESIGN.md` and asked for review before writing it.
 - Wrote no design document and no Java code.
 
-**Decision:** Pending. To be updated after the author answers the questions and reviews the outline.
+**Decision:** Edited. The author accepted the defaults for points 2 to 6, and accepted point 1 with a note that the skip policy affects tests only. For point 7, the word "promotion" is not printed. For point 8, the CLI must print status after each successful enroll or drop, and messages must show the learner ID with the name. The "Seed data" section was removed from the outline. The registry data moves to a separate file linked from the README, and the design instead says the registry is seeded inside the CLI at start-up. See prompt 3.
 
 **Verification:**
 
 - Checked each assignment acceptance criterion and deliverable against the stated decisions by hand.
 - Final check: author review of the questions and the outline.
+
+---
+
+## Prompt 3
+
+**Date:** 2026-12-12
+
+**Prompt:**
+
+> My Responses below:
+>
+> 1. have recheck eligibiity during promotion. This cannot happen based on rules, but we will have test only impact for this rule.
+> 2. ok
+> 3. ok
+> 4. ok
+> 5. ok
+> 6. ok, cover these edge cases
+> 7. ok, Every message ends with a period. Promotion word need not be printed any where.
+> 8. Yes. CLI should be used and CLI state lives only in memory. CLI should be an interactive session that reads commands until exit. CLI should show status based on above rules/assumptions after successful enroll or drop . I agree with CLI input format. Also, lets update CLI to show <learnerID> with <learnerName> is enrolled / dropped / whitelisted as response instead of <learnerName>. Global Registry Data should be available in a separate md file with a link to this md file in README during implementation, to help with testing of this function.
+>
+> Proposed outline for docs/DESIGN.md
+> Remove Seed data section (the learner registry table) from Design, as I am planning to add it in separate doc with link in README .
+> But let's mention Learner registry would be registered with in CLI at the start (in Service boundary and components section while writing design)
+
+**AI response / summary:**
+
+- Wrote `docs/DESIGN.md` with the 12 approved sections: overview and scope, assumptions and policies, service boundary and components, data model, operations and API, invariants, promotion rule, concurrency and persistence, error handling, testing strategy, build and run, trade-offs and limitations.
+- Took "whitelisted" to mean waitlisted. Chose the message format `Learner <id> (<name>) is enrolled.` to show the ID with the name.
+- Status is printed only after successful enroll, waitlist or drop results, and on the `status` command.
+- The skip policy re-checks eligibility at promotion and is tested by injecting a test `PrerequisiteRule`.
+- Left the registry table out of the design. The design refers to `docs/LEARNER-REGISTRY.md`, to be added during implementation, and states that the registry is seeded in the CLI program at start-up.
+- Proposed `synchronized` service methods plus one concurrency test. Wrote no Java code.
+
+**Decision:** Pending. To be marked accepted, edited, or rejected after review of `docs/DESIGN.md`.
+
+**Verification:**
+
+- Checked each of the author's 8 answers and both outline changes against the document by hand.
+- Checked that each assignment deliverable for the design specification (service boundary, data/API design, invariants, promotion rule, concurrency/persistence, assumptions and trade-offs) has a section, and that each AC6 test scenario maps to a planned test.
+- Final check: author review of the pull request.
 
 ---
 
