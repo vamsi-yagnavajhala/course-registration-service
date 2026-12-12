@@ -267,7 +267,7 @@ JUnit 5 tests, run with `mvn test`. Service tests build their own registry and s
   - one reader thread that calls `status()` in a loop and checks invariants 1 to 7 on every snapshot. This shows that no caller ever sees a drop without its promotion.
 - **Asserts after completion:**
   - **Atomic drop and promote:** each of the 3 `DROPPED` results carries exactly one promotion line, and the reader never saw a free seat while the waitlist was non-empty.
-  - **FIFO promotion order:** learners 6, 7 and 8 are enrolled, in that order, and the promotion lines name 6, 7 and 8 in the order the drops completed. Learners 9 and 10 are never promoted, because 3 drops free exactly the 3 seats that 6, 7 and 8 take.
+  - **FIFO promotion order:** FIFO promotion order: the final status() lists enrolled learners as 4, 5, 6, 7, 8, in that order. Across the 3 drop results, the promotion lines name exactly 6, 7 and 8, each once. On every reader snapshot, the enrolled members of {6, 7, 8} are a prefix of [6, 7, 8] and the waitlisted members are the matching suffix. Learners 9 and 10 are never promoted, because 3 drops free exactly the 3 seats that 6, 7 and 8 take.
   - **No dropped learner re-enrolled:** 1, 2 and 3 are in the dropped set and in neither enrolled nor waitlist. Each re-enroll attempt got `ALREADY_ENROLLED` (it ran before the drop) or `PREVIOUSLY_DROPPED` (it ran after).
   - Final enrolled set is {4, 5, 6, 7, 8}. The waitlist holds only learners from {9, 10}, depending on whether each enroll ran before or after a slot opened. 16 was rejected with `PREREQUISITE_NOT_MET`.
   - Invariants 1 to 7 hold on the final state.
