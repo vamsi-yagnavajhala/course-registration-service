@@ -28,7 +28,7 @@ The assignment ships no starter project, so this is the "minimal CLI fallback": 
 | A6 | A learner who drops (from enrolled or from the waitlist) **cannot enroll or rejoin the waitlist again**. |
 | A7 | A learner turned away because the waitlist was full is not recorded anywhere. They may try again later if a slot opens. |
 | A8 | **Promotion:** when an enrolled learner drops, the learner at the head of the waitlist is enrolled (FIFO). Dropping a waitlisted learner frees a waitlist slot and does not promote anyone. |
-| A9 | **Ineligible learner at the head of the waitlist (skip policy):** eligibility is re-checked at promotion. A learner who no longer meets the prerequisite is **skipped and removed** from the waitlist, and the next learner is checked. Under A1 to A3 this cannot happen in the running program, because ineligible learners never reach the waitlist and the registry is fixed. The rule is kept as a safeguard and is exercised only by a test (see section 10). |
+| A9 | **Ineligible learner at the head of the waitlist (skip policy):** eligibility is re-checked at promotion. A learner who no longer meets the prerequisite is **skipped and removed** from the waitlist, and the next learner is checked. A skipped learner is **not treated as a drop**: they are not added to the dropped set, so they can enroll again later once they have completed CS101 and CS102. Under A1 to A3 this cannot happen in the running program, because ineligible learners never reach the waitlist and the registry is fixed. The rule is kept as a safeguard and is exercised only by a test (see section 10). |
 | A10 | The CLI runs as one interactive session. All state is lost when it exits. |
 
 The learner registry data (which learners have which courses) is listed in a separate file, `docs/LEARNER-REGISTRY.md`, linked from the README. It is added during implementation.
@@ -154,8 +154,8 @@ while enrolled.size < seatCapacity and waitlist not empty:
     if prerequisiteRule.isSatisfiedBy(head):
         enrolled.add(head)          -> message "Learner <id> (<name>) is enrolled."
     else:                           // A9, test-only path
-        (head is not added to dropped; they did not drop)
-                                    -> message "Learner <id> (<name>) is removed from the waitlist: prerequisite not met."
+        (head is NOT added to dropped; they did not drop and may enroll again once eligible)
+                                    -> message "Learner <id> (<name>) is neither enrolled nor waitlisted: prerequisite not met."
 ```
 
 At most one seat opens per drop, so at most one learner is enrolled per call. More than one learner is removed only if some are skipped.
@@ -201,27 +201,28 @@ The service returns the outcome plus its arguments, and `RegistrationResult` for
 | `ENROLLED` | SUCCESS | yes | `Learner %d (%s) is enrolled.` (also used for promotion) |
 | `WAITLISTED` | SUCCESS | yes | `Learner %d (%s) is added to the waitlist (position %d).` |
 | `DROPPED` | SUCCESS | yes | `Learner %d (%s) is dropped.` |
-| `SKIPPED_INELIGIBLE` | INFO | no (appended to a drop) | `Learner %d (%s) is removed from the waitlist: prerequisite not met.` |
+| `SKIPPED_INELIGIBLE` | INFO | no | `Learner %d (%s) is neither enrolled nor waitlisted: prerequisite not met.` Printed after the drop line. Not a drop: the learner is not added to the dropped set. |
 | `WAITLIST_FULL` | ERROR | no | `Waitlist is full. Learner %d (%s) is not enrolled or waitlisted.` |
 | `PREREQUISITE_NOT_MET` | ERROR | no | `Learner %d (%s) does not meet the prerequisite (CS101 and CS102).` |
 | `ALREADY_ENROLLED` | ERROR | no | `Learner %d (%s) is already enrolled.` |
 | `ALREADY_WAITLISTED` | ERROR | no | `Learner %d (%s) is already on the waitlist.` |
 | `PREVIOUSLY_DROPPED` | ERROR | no | `Learner %d (%s) dropped earlier and cannot re-enroll.` |
 | `ALREADY_DROPPED` | ERROR | no | `Learner %d (%s) has already dropped.` |
-| `NOT_REGISTERED_IN_COURSE` | ERROR | no | `Learner %d (%s) is not enrolled or waitlisted.` |
+| `NOT_ENROLLED_NOR_WAITLISTED` | ERROR | no | `Learner %d (%s) is not enrolled or waitlisted.` |
 | `NOT_REGISTERED` | ERROR | no | `%s is not registered as a learner.` (an ID outside the registry, or input that is not a whole number) |
 | `MISSING_LEARNER_ID` | ERROR | no | `Learner ID is required.` |
 | `UNKNOWN_COMMAND` | ERROR | no | `Unknown command. Use: enroll <id>, drop <id>, status, help, exit.` |
 | `HELP` | INFO | no | `Commands: enroll <id>, drop <id>, status, help, exit.` |
 | `GOODBYE` | INFO | no | `Goodbye.` |
-| `UNEXPECTED_ERROR` | ERROR | no | `Something went wrong: %s. Please try again.` |
+| `UNEXPECTED_ERROR` | ERROR | no | `Something went wrong. Please try again.` (generic; no internal details) |
 
 The status block lines (`CS201 status:`, `Enrolled (%d/%d): %s.`, `Waitlist (%d/%d): %s.`, `none`) are also kept as constants in the same package, so all user-facing text stays in one place.
 
 ### Exception handling
 
 - Expected cases never throw. The service returns a `RegistrationResult` for every rule in sections 2 and 5.
-- **When `UNEXPECTED_ERROR` appears:** only when a bug throws an exception nobody planned for, such as a `NullPointerException` or `IllegalStateException` from a coding mistake. It never appears for any rule or input case in sections 2, 5 or this section, because each of those has its own outcome. A user following the rules should never see it. The CLI loop catches such an exception, prints `UNEXPECTED_ERROR` with the exception's message, and keeps the session running. Service state is never left half-changed, because each operation checks everything before it changes any set.
+- **When `UNEXPECTED_ERROR` appears:** only when a bug throws an exception nobody planned for, such as a `NullPointerException` or `IllegalStateException` from a coding mistake. It never appears for any rule or input case in sections 2, 5 or this section, because each of those has its own outcome. A user following the rules should never see it. The CLI loop catches such an exception, prints only the generic `UNEXPECTED_ERROR` message, and keeps the session running. No exception message, class name or stack trace is shown on the CLI.
+- **Diagnostics:** the technical details (exception type, message, stack trace, and the command that triggered it) are written with `java.util.logging` to a diagnostics log file, `logs/course-registration.log`, and never to the CLI output. `java.util.logging` is part of the JDK, so no extra dependency is needed. The `logs/` folder will be git-ignored. Service state is never left half-changed, because each operation checks everything before it changes any set.
 - Programming errors, such as a `null` registry passed to a constructor, throw `IllegalArgumentException` at start-up. These are not user-facing.
 
 ## 10. Testing strategy
@@ -240,7 +241,8 @@ JUnit 5 tests, run with `mvn test`. Service tests build their own registry and s
 | Re-enroll after drop | A dropped enrolled learner, and a dropped waitlisted learner, cannot enroll again. |
 | Waitlist reopens (A7) | A learner rejected for a full waitlist can join after a waitlisted learner drops. |
 | Drop from waitlist | Removes the learner, no promotion, positions of later learners move up. |
-| Skip policy (A9, test-only) | A test `PrerequisiteRule` marks the head of the waitlist ineligible after it joined. On drop, that learner is removed and the next one is enrolled. |
+| Skip policy (A9, test-only) | A test `PrerequisiteRule` marks the head of the waitlist ineligible after it joined. On drop, that learner is removed with the `SKIPPED_INELIGIBLE` message, is not in the dropped set, and the next one is enrolled. |
+| Unexpected error | A service stub that throws makes the CLI print only `Something went wrong. Please try again.`, write the details to the diagnostics log, and keep reading commands. |
 | Invariants | A helper asserts invariants 1 to 7 after each step in the tests above. |
 | Concurrency | 15 threads (one per eligible learner, IDs 1 to 15) call `enroll` at once. Exactly 5 are enrolled, exactly 3 are waitlisted, 7 get `WAITLIST_FULL`, no duplicates. |
 | CLI | Scripted input (enroll, drop, status, bad input, exit) via an in-memory stream. The test checks the printed lines, including status after success only. |

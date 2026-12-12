@@ -20,7 +20,8 @@ Recording starts from the prompt that followed the request to keep this record (
 | 2 | 2026-12-12 | Generate a design doc from the assignment and my design decisions | Edited | Author reviewed the gap list and outline (see prompt 3) |
 | 3 | 2026-12-12 | Answers to the gap questions and outline changes | Edited | Author reviewed `docs/DESIGN.md` (see prompt 4) |
 | 4 | 2026-12-12 | Change invalid-ID message, centralize messages, recheck design | Edited | Author answered the open items (see prompt 5) |
-| 5 | 2026-12-12 | Answers to the recheck open items | Pending review | Author review of `docs/DESIGN.md` |
+| 5 | 2026-12-12 | Answers to the recheck open items | Accepted | Author reviewed `docs/DESIGN.md` (see prompt 6) |
+| 6 | 2026-12-12 | Change skip, not-enrolled and unexpected-error outcomes | Pending review | Author review of `docs/DESIGN.md` |
 
 ---
 
@@ -232,12 +233,50 @@ Attachment: the assignment PDF, "Focused AI-Assisted Engineering Assessment: Cou
 - Files: `docs/DESIGN.md` (sections 5, 9, 10, 11), `docs/AI-Use-Record.md` (new field on all entries).
 - Decisions: single `NOT_REGISTERED` outcome, when `UNEXPECTED_ERROR` is shown, status after waitlisting, one PR merged at the end.
 
-**Decision:** Pending. To be marked after the author's review.
+**Decision:** Accepted. The author's next review asked for further changes to other outcomes only (see prompt 6).
 
 **Verification:**
 
 - Searched `docs/DESIGN.md` to confirm no "not found" or old "is not registered." wording remains.
 - Checked that the catalog in section 9 and the tables in section 5 use the same text.
+- Final check: author review of the pull request.
+
+---
+
+## Prompt 6
+
+**Date:** 2026-12-12
+
+**Prompt:**
+
+> I reviewed the design and it needs below changes
+> SKIPPED_INELIGIBLE - Message should be updated as Learner %d (%s) is neither enrolled nor waitlisted: prerequisite not met. The status should be no and it should not be treated as a drop, because ineligible learner can become eligible later by completing CS101 and CS102.
+>
+> NOT_REGISTERED_IN_COURSE - update this to NOT_ENROLLED_NOR_WAITLISTED
+>
+> UNEXPECTED_ERROR should not display any internal details and should display a generic message for CLI, technical internal details should be only in diagnostics
+>
+> Don't implement any of this design yet, as we are still reviewing and finalizing the design.
+
+**AI response / summary:**
+
+- Updated the `SKIPPED_INELIGIBLE` template to the author's wording, kept status at "no", and stated in A9 and section 7 that a skipped learner is not added to the dropped set and may enroll later once eligible.
+- Renamed `NOT_REGISTERED_IN_COURSE` to `NOT_ENROLLED_NOR_WAITLISTED`. The message text is unchanged.
+- Changed `UNEXPECTED_ERROR` to the generic `Something went wrong. Please try again.` Exception details go only to a diagnostics log (`logs/course-registration.log`, via the JDK's `java.util.logging`), never to the CLI.
+- Added planned tests for the skip outcome and for the unexpected-error path.
+- Wrote no Java code.
+
+**Files / decisions informed:**
+
+- Files: `docs/DESIGN.md` (sections 2, 7, 9, 10).
+- Decisions: skip is not a drop; outcome renamed; generic CLI error with a diagnostics log file.
+
+**Decision:** Pending. To be marked after the author's review.
+
+**Verification:**
+
+- Searched `docs/DESIGN.md` to confirm the old outcome name and old skip wording no longer appear.
+- Checked that no CLI-facing template includes exception details.
 - Final check: author review of the pull request.
 
 ---
