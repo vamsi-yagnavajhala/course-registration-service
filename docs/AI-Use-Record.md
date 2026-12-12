@@ -6,6 +6,7 @@ This file records how AI assistance (Claude) was used on this project. Each entr
 
 - the prompt used,
 - the relevant AI response or a summary of it,
+- the files or decisions it informed,
 - whether each suggestion was **accepted**, **edited**, or **rejected**, and what changed,
 - how the resulting work was verified (tests run, manual checks, or review).
 
@@ -18,7 +19,8 @@ Recording starts from the prompt that followed the request to keep this record (
 | 1 | 2026-12-12 | Use the public GitHub repo for the project | Pending review | PR review of `docs/AI-Use-Record.md` |
 | 2 | 2026-12-12 | Generate a design doc from the assignment and my design decisions | Edited | Author reviewed the gap list and outline (see prompt 3) |
 | 3 | 2026-12-12 | Answers to the gap questions and outline changes | Edited | Author reviewed `docs/DESIGN.md` (see prompt 4) |
-| 4 | 2026-12-12 | Change invalid-ID message, centralize messages, recheck design | Pending review | Doc rechecked against the PDF and author inputs; author review |
+| 4 | 2026-12-12 | Change invalid-ID message, centralize messages, recheck design | Edited | Author answered the open items (see prompt 5) |
+| 5 | 2026-12-12 | Answers to the recheck open items | Pending review | Author review of `docs/DESIGN.md` |
 
 ---
 
@@ -38,6 +40,11 @@ Context: this answered the AI's question about which repository should hold the 
 - Created `docs/AI-Use-Record.md` (this file) with a summary table and one section per prompt.
 - Made no changes outside the `docs` folder.
 - Committed the file on a new branch and opened a pull request so it can be reviewed and downloaded.
+
+**Files / decisions informed:**
+
+- Files: `docs/AI-Use-Record.md` (created).
+- Decisions: the record lives in the project repo under `docs/`, one section per prompt.
 
 **Decision:** Pending. To be marked accepted, edited, or rejected after review of the pull request.
 
@@ -94,6 +101,11 @@ Attachment: the assignment PDF, "Focused AI-Assisted Engineering Assessment: Cou
 - Proposed a section outline for `docs/DESIGN.md` and asked for review before writing it.
 - Wrote no design document and no Java code.
 
+**Files / decisions informed:**
+
+- Files: none changed apart from this record. No design doc yet.
+- Decisions: gap list (skip policy, prerequisite, registry data, messages, CLI shape, concurrency, Java version) and the proposed outline for `docs/DESIGN.md`.
+
 **Decision:** Edited. The author accepted the defaults for points 2 to 6, and accepted point 1 with a note that the skip policy affects tests only. For point 7, the word "promotion" is not printed. For point 8, the CLI must print status after each successful enroll or drop, and messages must show the learner ID with the name. The "Seed data" section was removed from the outline. The registry data moves to a separate file linked from the README, and the design instead says the registry is seeded inside the CLI at start-up. See prompt 3.
 
 **Verification:**
@@ -133,6 +145,11 @@ Attachment: the assignment PDF, "Focused AI-Assisted Engineering Assessment: Cou
 - Left the registry table out of the design. The design refers to `docs/LEARNER-REGISTRY.md`, to be added during implementation, and states that the registry is seeded in the CLI program at start-up.
 - Proposed `synchronized` service methods plus one concurrency test. Wrote no Java code.
 
+**Files / decisions informed:**
+
+- Files: `docs/DESIGN.md` (created).
+- Decisions: all 12 design sections, message format `Learner <id> (<name>)`, status printed after successful results, registry table moved to `docs/LEARNER-REGISTRY.md`.
+
 **Decision:** Edited. The author approved most of the design. They replaced `Invalid learner ID.` with `<learnerId> is not registered.` and asked for every message to be planned in one central place. See prompt 4.
 
 **Verification:**
@@ -170,12 +187,57 @@ Attachment: the assignment PDF, "Focused AI-Assisted Engineering Assessment: Cou
 - Raised open items for the author: "not found" and "not registered" wording overlap, new messages (missing ID, skip, unexpected error, help, goodbye), whether status follows a waitlist result, the missing rubric file named in the PDF, the record's "files or decisions informed" field, and where the limitations summary lives.
 - Wrote no Java code.
 
-**Decision:** Pending. Waiting on the author's answers to the open items.
+**Files / decisions informed:**
+
+- Files: `docs/DESIGN.md` (sections 4, 5, 9, 10 changed).
+- Decisions: central `Outcome` message catalog, exception-handling plan, invalid-ID message, concurrency test corrected to 15 learners.
+
+**Decision:** Edited. The author changed the unregistered-ID wording to cover out-of-range numbers too, asked when `Something went wrong` appears, confirmed the other new messages and status after waitlisting, dropped the rubric, and asked for a files/decisions field in this record. See prompt 5.
 
 **Verification:**
 
 - Reread `docs/DESIGN.md` against every acceptance criterion, deliverable and candidate expectation in the PDF, and against the author's answers in prompts 2 to 4.
 - Checked that no template in section 9 changed wording from section 5 other than the requested invalid-ID message.
+- Final check: author review of the pull request.
+
+---
+
+## Prompt 5
+
+**Date:** 2026-12-12
+
+**Prompt:**
+
+> 1. Yes, lets update the message to state Cleary <learnerId> is not registered as learner.
+> 2. Clarify when Something went wrong will be displayed, rest 2 are ok.
+> 3. Yes, successful waitlisting is also an enroll in this scenario.
+> 4. Ignore the Rubric score for this project.
+> 5. Yes
+> 6. Section 12 is enough, README should have a reference to DESIGN doc when we are finally done with DESIGN
+> 7. I will merge everything as a single PR at the end after coding and testing is completed.
+>
+> Don't implement any of this design yet, as we are still reviewing and finalizing the design.
+
+**AI response / summary:**
+
+- Merged `NOT_FOUND` and `INVALID_LEARNER_ID` into one outcome, `NOT_REGISTERED`, with the message `<input> is not registered as a learner.` It covers both an ID outside the registry and input that is not a whole number.
+- Explained in section 9 that `Something went wrong` appears only when a coding bug throws an unplanned exception, never for any rule or input case.
+- Stated in section 5 that a successful waitlisting counts as a successful enroll, so status is printed after it.
+- Added a "Files / decisions informed" field to every entry in this record and to the template.
+- Noted that the README will link to the design doc once it is final. Left the rubric out. Kept everything on one PR for the final merge.
+- Wrote no Java code.
+
+**Files / decisions informed:**
+
+- Files: `docs/DESIGN.md` (sections 5, 9, 10, 11), `docs/AI-Use-Record.md` (new field on all entries).
+- Decisions: single `NOT_REGISTERED` outcome, when `UNEXPECTED_ERROR` is shown, status after waitlisting, one PR merged at the end.
+
+**Decision:** Pending. To be marked after the author's review.
+
+**Verification:**
+
+- Searched `docs/DESIGN.md` to confirm no "not found" or old "is not registered." wording remains.
+- Checked that the catalog in section 9 and the tables in section 5 use the same text.
 - Final check: author review of the pull request.
 
 ---
@@ -196,6 +258,10 @@ Copy this block for each new prompt.
 **AI response / summary:**
 
 - (what the AI suggested or produced)
+
+**Files / decisions informed:**
+
+- (files created or changed, and design decisions made)
 
 **Decision:** Accepted / Edited / Rejected. (What was changed, and why.)
 
