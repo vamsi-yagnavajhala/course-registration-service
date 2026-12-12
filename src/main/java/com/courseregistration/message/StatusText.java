@@ -7,7 +7,7 @@ public final class StatusText {
     public static final String ENROLLED_LINE = "Enrolled (%d/%d): %s.";
     public static final String WAITLIST_LINE = "Waitlist (%d/%d): %s.";
     public static final String NONE = "none";
-    public static final String LEARNER = "Learner %d (%s)";
+    public static final String LEARNER = "Learner ID: %d (Name: %s)";
     public static final String LIST_SEPARATOR = ", ";
 
     private StatusText() {

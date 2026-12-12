@@ -26,6 +26,7 @@ Recording starts from the prompt that followed the request to keep this record (
 | 8 | 2026-12-12 | Record the manual 10.2 edit, final review, lock design | Accepted (design locked) | Full reread of `docs/DESIGN.md`; author lock decision |
 | 9 | 2026-12-12 | Implement the locked design (code, tests, docs) | Pending review | `mvn clean package` (149 tests, 0 failures); scripted jar session; mutation check of the concurrency tests |
 | 10 | 2026-12-12 | Approve the open choices, commit the code to the PR | Pending review | `git status`, `mvn clean package` before committing; push result |
+| 11 | 2026-12-12 | Code review changes: quiet optional diagnostics, learner label, help at start | Pending review | `mvn clean package` (158 tests, 0 failures); jar run with normal and unusable log path |
 
 ---
 
@@ -493,6 +494,56 @@ Attachment: the assignment PDF, "Focused AI-Assisted Engineering Assessment: Cou
 
 - Checked `git status` before committing and that the push succeeded (see the commit on PR 2).
 - Reran `mvn clean package` before committing, with the result reported in the thread.
+
+---
+
+## Prompt 11
+
+**Date:** 2026-12-12
+
+**Prompt:**
+
+> I have reviewed the code and below are my comments to update the code
+>
+> I don't want Diagnostics to thrown any exceptions, handle Exception and ignore all the exceptions. This is just to avoid any folder/file creation/access errors resulting in failures.
+>
+> In RegistrationCli, make Diagnostics optional and ignore diagnostics logging optional as well. This is just to avoid any folder/file creation/access errors resulting in failures.
+>
+> Update StatusText for below constant for better text output
+> public static final String LEARNER = "Learner ID: %d (Name: %s)";
+>
+> RegistrationCli initial output should display the help text by default with information on allowed Command prompts
+>
+> Ask for clarification if you think any of the above suggested changes are not worth making or breaks the implementation before making the changes
+>
+> Update the test suite for above suggested changes to make sure have 100% test success coverage and no failures
+>
+> Push these changes into the same PR.
+
+**AI response / summary:**
+
+- Judged that none of the four changes breaks the implementation, so made them without asking first.
+- `Diagnostics`: the constructor no longer throws. Every exception while creating the folder or file is caught and ignored, a null path is tolerated, write errors are silenced so nothing reaches the console, `log` and `close` never throw, and a closed or unusable `Diagnostics` just drops messages. Added `Diagnostics.log(message, error)` and made the class non-final so a test can stub it.
+- `RegistrationCli`: `Diagnostics` is now optional (a constructor without it, or null), and any failure while logging is caught and ignored. `Main` no longer needs a fallback.
+- `StatusText.LEARNER` is now `"Learner ID: %d (Name: %s)"`. It is used only by the status block, so status lines read `Learner ID: 1 (Name: learner_1)` while action messages keep `Learner 1 (learner_1)` as the design decided.
+- The CLI now prints the existing help text (`Commands: enroll <id>, drop <id>, status, help, exit.`) when it starts, before the first prompt.
+- Tests: rewrote `RegistrationCliTest` for the new output and added tests for help at start, status labels, running without diagnostics, a diagnostics object that fails, an unusable log path, `Diagnostics` never throwing (unusable path, folder as path, null path, double close), no console output from write problems, and constructor argument checks.
+- Updated `docs/DESIGN.md` (sections 3, 5, 9, 10, 11) and `README.md` so they describe the new behavior. The design had stated the old status label and the old start-up output, so these edits were needed to keep it consistent.
+- Things for the author to know: action messages and the status block now use different learner formats, as requested. "100% test success" was read as all tests passing; no line-coverage tool (such as JaCoCo) was added or run.
+
+**Files / decisions informed:**
+
+- Files changed: `src/main/java/com/courseregistration/cli/{Diagnostics,RegistrationCli,Main}.java`, `src/main/java/com/courseregistration/message/StatusText.java`, `src/test/java/com/courseregistration/cli/RegistrationCliTest.java`, `docs/DESIGN.md`, `README.md`, `docs/AI-Use-Record.md`.
+- Decisions: diagnostics are best effort and optional; status block uses the ID/Name label; help is shown at start-up.
+
+**Decision:** Pending review.
+
+**Verification:**
+
+- `mvn clean package`: 158 test executions, 0 failures, 0 errors, 0 skipped, BUILD SUCCESS. (RegistrationCliTest 20, ParallelEnrollTest 50, MixedDropEnrollTest 50, OutcomeTest 5, RegistrationServiceTest 31, LearnerRegistryTest 2.)
+- First run after the change failed one test, `helpTextAlsoShownAtStartWhenInputIsEmpty`. The cause was my test helper adding a blank input line, not the CLI. Fixed the helper and reran: all pass.
+- Ran the built jar twice: normally (help line first, status uses the ID/Name labels, log file created), and in a folder where `logs` is a plain file so the log cannot be created. The second run worked normally, printed nothing extra and exited with code 0.
+- Final check: author review.
 
 ---
 

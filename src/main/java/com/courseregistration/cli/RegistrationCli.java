@@ -12,8 +12,6 @@ import java.io.PrintStream;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.IntFunction;
-import java.util.logging.Level;
-import java.util.logging.Logger;
 import java.util.stream.Collectors;
 
 /** Interactive command loop. Parses and prints only; all rules live in the service. */
@@ -21,11 +19,17 @@ public final class RegistrationCli {
     private final RegistrationService service;
     private final BufferedReader in;
     private final PrintStream out;
-    private final Logger diagnostics;
+    private final Diagnostics diagnostics; // optional, may be null
 
-    public RegistrationCli(RegistrationService service, BufferedReader in, PrintStream out, Logger diagnostics) {
-        if (service == null || in == null || out == null || diagnostics == null) {
-            throw new IllegalArgumentException("service, in, out and diagnostics are required");
+    /** A CLI without diagnostics logging. */
+    public RegistrationCli(RegistrationService service, BufferedReader in, PrintStream out) {
+        this(service, in, out, null);
+    }
+
+    /** {@code diagnostics} is optional: pass null to run without diagnostics logging. */
+    public RegistrationCli(RegistrationService service, BufferedReader in, PrintStream out, Diagnostics diagnostics) {
+        if (service == null || in == null || out == null) {
+            throw new IllegalArgumentException("service, in and out are required");
         }
         this.service = service;
         this.in = in;
@@ -33,8 +37,9 @@ public final class RegistrationCli {
         this.diagnostics = diagnostics;
     }
 
-    /** Reads commands until {@code exit} or end of input. */
+    /** Shows the help text, then reads commands until {@code exit} or end of input. */
     public void run() throws IOException {
+        printMessage(Outcome.HELP);
         while (true) {
             out.print(StatusText.PROMPT);
             out.flush();
@@ -80,10 +85,22 @@ public final class RegistrationCli {
                 default -> printMessage(Outcome.UNKNOWN_COMMAND);
             }
         } catch (Exception e) {
-            diagnostics.log(Level.SEVERE, "Unexpected error while handling command: " + line, e);
+            logQuietly("Unexpected error while handling command: " + line, e);
             printMessage(Outcome.UNEXPECTED_ERROR);
         }
         return true;
+    }
+
+    /** Diagnostics are optional and must never make the CLI fail. */
+    private void logQuietly(String message, Throwable error) {
+        if (diagnostics == null) {
+            return;
+        }
+        try {
+            diagnostics.log(message, error);
+        } catch (Exception ignored) {
+            // ignore: diagnostics are optional
+        }
     }
 
     /** For enroll and drop the whole remainder of the line is the ID. */

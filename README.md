@@ -34,17 +34,18 @@ Commands (one per line; type `exit` to end the session, all state is lost on exi
 
 Learner IDs 1 to 20 are registered, see the [learner registry](docs/LEARNER-REGISTRY.md) for who meets the prerequisite.
 
-Technical details of unexpected errors are written to `logs/course-registration.log` (not shown in the CLI, and ignored by git).
+The CLI shows the list of commands when it starts. Technical details of unexpected errors are written to `logs/course-registration.log` (not shown in the CLI, and ignored by git). Diagnostics are optional: if the log file cannot be created or written, the CLI still runs.
 
 ## Sample session
 
 Typed commands are shown after the prompt. When input is piped in instead, the commands are not echoed, so the prompt and the reply appear on the same line.
 
 ```
+Commands: enroll <id>, drop <id>, status, help, exit.
 > enroll 1
 Learner 1 (learner_1) is enrolled.
 CS201 status:
-Enrolled (1/5): Learner 1 (learner_1).
+Enrolled (1/5): Learner ID: 1 (Name: learner_1).
 Waitlist (0/3): none.
 > enroll 18
 Learner 18 (learner_18) does not meet the prerequisite (CS101 and CS102).

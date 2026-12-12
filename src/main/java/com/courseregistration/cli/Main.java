@@ -25,14 +25,8 @@ public final class Main {
         BufferedReader in = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8));
         PrintStream out = new PrintStream(System.out, true, StandardCharsets.UTF_8);
 
-        Diagnostics diagnostics;
-        try {
-            diagnostics = new Diagnostics(LOG_FILE);
-        } catch (IOException | RuntimeException e) {
-            diagnostics = Diagnostics.discarding();
-        }
-        try (Diagnostics ignored = diagnostics) {
-            new RegistrationCli(service, in, out, diagnostics.logger()).run();
+        try (Diagnostics diagnostics = new Diagnostics(LOG_FILE)) {
+            new RegistrationCli(service, in, out, diagnostics).run();
         }
     }
 }

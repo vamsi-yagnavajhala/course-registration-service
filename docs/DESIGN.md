@@ -48,7 +48,7 @@ The learner registry data (which learners have which courses) is listed in a sep
 ```
 
 - **`Main`** builds the `LearnerRegistry`, the `RegistrationService` for CS201 and the `RegistrationCli`, then starts the CLI loop. **The learner registry is seeded inside the CLI program at start-up**: it holds the 20 learners described in `docs/LEARNER-REGISTRY.md`, created in code. Nothing is read from files or a database.
-- **`RegistrationCli`** reads one command per line until `exit`, calls the service, and prints the result message. After every successful enroll or drop it also prints the current status. It holds no business rules.
+- **`RegistrationCli`** shows the help text when it starts, then reads one command per line until `exit`, calls the service, and prints the result message. After every successful enroll or drop it also prints the current status. It holds no business rules.
 - **`RegistrationService`** is the service boundary. It owns the offering's state and applies every rule in section 2. It returns a result object and never prints.
 - **`LearnerRegistry`** is a read-only lookup of learners by ID.
 - **`PrerequisiteRule`** answers "does this learner meet the prerequisite?" (CS101 and CS102). It is one small class, not a policy engine. The service takes it in its constructor so a test can swap in a different rule to exercise A9.
@@ -92,7 +92,7 @@ OfferingStatus status();          // read-only snapshot
 
 ### Messages
 
-Every message ends with a period. A learner appears as `Learner <id> (<name>)`, for example `Learner 3 (learner_3)`.
+Every message ends with a period. In messages a learner appears as `Learner <id> (<name>)`, for example `Learner 3 (learner_3)`. In the status block (below) each learner is listed as `Learner ID: <id> (Name: <name>)`, for example `Learner ID: 3 (Name: learner_3)`.
 
 **enroll**
 
@@ -126,8 +126,8 @@ The word "promoted" is not printed. A promoted learner is reported with the norm
 
 ```
 CS201 status:
-Enrolled (5/5): Learner 1 (learner_1), Learner 2 (learner_2), Learner 4 (learner_4), Learner 5 (learner_5), Learner 6 (learner_6).
-Waitlist (1/3): Learner 7 (learner_7).
+Enrolled (5/5): Learner ID: 1 (Name: learner_1), Learner ID: 2 (Name: learner_2), Learner ID: 4 (Name: learner_4), Learner ID: 5 (Name: learner_5), Learner ID: 6 (Name: learner_6).
+Waitlist (1/3): Learner ID: 7 (Name: learner_7).
 ```
 
 "Successful" means the outcome is `ENROLLED`, `WAITLISTED` or `DROPPED`. A successful waitlisting counts as a successful enroll. Rejected requests print only their message.
@@ -216,13 +216,14 @@ The service returns the outcome plus its arguments, and `RegistrationResult` for
 | `GOODBYE` | INFO | no | `Goodbye.` |
 | `UNEXPECTED_ERROR` | ERROR | no | `Something went wrong. Please try again.` (generic; no internal details) |
 
-The status block lines (`CS201 status:`, `Enrolled (%d/%d): %s.`, `Waitlist (%d/%d): %s.`, `none`) are also kept as constants in the same package, so all user-facing text stays in one place.
+The status block lines (`CS201 status:`, `Enrolled (%d/%d): %s.`, `Waitlist (%d/%d): %s.`, `none`, and the learner label `Learner ID: %d (Name: %s)`) are also kept as constants in the same package, so all user-facing text stays in one place.
 
 ### Exception handling
 
 - Expected cases never throw. The service returns a `RegistrationResult` for every rule in sections 2 and 5.
 - **When `UNEXPECTED_ERROR` appears:** only when a bug throws an exception nobody planned for, such as a `NullPointerException` or `IllegalStateException` from a coding mistake. It never appears for any rule or input case in sections 2, 5 or this section, because each of those has its own outcome. A user following the rules should never see it. The CLI loop catches such an exception, prints only the generic `UNEXPECTED_ERROR` message, and keeps the session running. No exception message, class name or stack trace is shown on the CLI.
 - **Diagnostics:** the technical details (exception type, message, stack trace, and the command that triggered it) are written with `java.util.logging` to a diagnostics log file, `logs/course-registration.log`, and never to the CLI output. `java.util.logging` is part of the JDK, so no extra dependency is needed. The `logs/` folder will be git-ignored.
+- **Diagnostics are optional and best effort.** The `Diagnostics` class never throws: if the folder or file cannot be created or written, every exception is ignored and nothing is logged. The CLI treats `Diagnostics` as optional (it can be created without one), and ignores any failure while logging. A file system problem therefore can never make the CLI fail or print technical details.
 - Service state is never left half-changed, because each operation runs all its checks before it changes any set.
 - Programming errors, such as a `null` registry passed to a constructor, throw `IllegalArgumentException` at start-up. These are not user-facing.
 
@@ -244,10 +245,11 @@ JUnit 5 tests, run with `mvn test`. Service tests build their own registry and s
 | Drop from waitlist | Removes the learner, no promotion, positions of later learners move up. |
 | Skip policy (A9, test-only) | A test `PrerequisiteRule` marks the head of the waitlist ineligible after it joined. On drop, that learner is removed with the `SKIPPED_INELIGIBLE` message, is not in the dropped set, and the next one is enrolled. |
 | Unexpected error | A service stub that throws makes the CLI print only `Something went wrong. Please try again.`, write the details to the diagnostics log, and keep reading commands. |
+| Optional diagnostics | The CLI runs without a `Diagnostics` object, with one whose `log` throws, and with one whose log file cannot be created. `Diagnostics` never throws for an unusable path, a null path or a repeated close, and nothing reaches the console. |
 | Invariants | A helper asserts invariants 1 to 7 after each step in the tests above. |
 | Concurrency: parallel enroll | See 10.1. |
 | Concurrency: mixed drop and enroll | See 10.2. |
-| CLI | Scripted input (enroll, drop, status, bad input, exit) via an in-memory stream. The test checks the printed lines, including status after success only. |
+| CLI | Scripted input (enroll, drop, status, bad input, exit) via an in-memory stream. The test checks the printed lines, including the help text at start-up, the status block labels, and status after success only. |
 
 ### 10.1 Parallel enroll test
 
@@ -284,13 +286,16 @@ mvn package                                # build target/course-registration-se
 java -jar target/course-registration-service-<version>.jar   # start the interactive CLI
 ```
 
+The CLI shows the help text when it starts, then the prompt.
+
 Example session:
 
 ```
+Commands: enroll <id>, drop <id>, status, help, exit.
 > enroll 1
 Learner 1 (learner_1) is enrolled.
 CS201 status:
-Enrolled (1/5): Learner 1 (learner_1).
+Enrolled (1/5): Learner ID: 1 (Name: learner_1).
 Waitlist (0/3): none.
 > enroll 18
 Learner 18 (learner_18) does not meet the prerequisite (CS101 and CS102).
