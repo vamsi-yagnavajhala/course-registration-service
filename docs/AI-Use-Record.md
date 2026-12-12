@@ -29,7 +29,7 @@ Recording starts from the prompt that followed the request to keep this record (
 | [11](#prompt-11) | 2026-12-12 | Code review changes: quiet optional diagnostics, learner label, help at start | Edited | `mvn clean package` (158 tests, 0 failures); jar run with normal and unusable log path |
 | [12](#prompt-12) | 2026-12-12 | Final test-coverage check, record updates, merge request | Accepted | Test names checked against the assessment list; last `mvn clean package` (158 tests, 0 failures) |
 | [13](#prompt-13) | 2026-12-12 | Credit the 10.2 change to the separate Claude chat | Accepted | Searched the record for the old wording; PR review |
-| [14](#prompt-14) | 2026-12-12 | Mark prompt 13 Accepted and merge the PR | Pending review | `git diff --stat`; PR merge result |
+| [14](#prompt-14) | 2026-12-12 | Mark prompt 13 Accepted and merge the PR | Accepted | `git diff --stat`; PR merge result |
 
 ---
 
