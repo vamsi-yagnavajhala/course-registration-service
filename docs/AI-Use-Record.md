@@ -21,7 +21,8 @@ Recording starts from the prompt that followed the request to keep this record (
 | 3 | 2026-12-12 | Answers to the gap questions and outline changes | Edited | Author reviewed `docs/DESIGN.md` (see prompt 4) |
 | 4 | 2026-12-12 | Change invalid-ID message, centralize messages, recheck design | Edited | Author answered the open items (see prompt 5) |
 | 5 | 2026-12-12 | Answers to the recheck open items | Accepted | Author reviewed `docs/DESIGN.md` (see prompt 6) |
-| 6 | 2026-12-12 | Change skip, not-enrolled and unexpected-error outcomes | Pending review | Author review of `docs/DESIGN.md` |
+| 6 | 2026-12-12 | Change skip, not-enrolled and unexpected-error outcomes | Accepted | Author reviewed `docs/DESIGN.md` (see prompt 7) |
+| 7 | 2026-12-12 | Rename outcome, expand concurrency tests | Pending review | Author review of `docs/DESIGN.md` |
 
 ---
 
@@ -271,12 +272,53 @@ Attachment: the assignment PDF, "Focused AI-Assisted Engineering Assessment: Cou
 - Files: `docs/DESIGN.md` (sections 2, 7, 9, 10).
 - Decisions: skip is not a drop; outcome renamed; generic CLI error with a diagnostics log file.
 
-**Decision:** Pending. To be marked after the author's review.
+**Decision:** Accepted. The author's next review renamed the outcome again and asked for more tests (see prompt 7).
 
 **Verification:**
 
 - Searched `docs/DESIGN.md` to confirm the old outcome name and old skip wording no longer appear.
 - Checked that no CLI-facing template includes exception details.
+- Final check: author review of the pull request.
+
+---
+
+## Prompt 7
+
+**Date:** 2026-12-12
+
+**Prompt:**
+
+> Design needs below changes
+>
+> Section 9 updates
+>
+> Update NOT_ENROLLED_NOR_WAITLISTED to NOT_ENROLLED_OR_WAITLISTED Update "otherwise not registered in the course" to otherwise not enrolled or waitlisted"
+>
+> Expand test case scenarios to include below:
+>
+> Update the parallel "enroll" test to 20 threads (IDs 1..20, covering eligible, ineligible, and duplicate submissions) synchronized with "CountDownLatch", asserting 5 enrolled, 3 waitlisted, 12 rejected, and invariants 1–7.
+>
+> Add a mixed concurrency test executing simultaneous "drop" and "enroll' threads under "CountDownLatch", verifying atomic "drop" + "promote", FIFO promotion order, no dropped learner re-enrolled, and invariants 1–7 after completion.
+
+**AI response / summary:**
+
+- Renamed the outcome to `NOT_ENROLLED_OR_WAITLISTED` and updated the drop check order text.
+- Added section 10.1, the parallel enroll test. 20 threads (IDs 1 to 20) start together on a `CountDownLatch`, and each submits its ID twice, which covers duplicates while keeping 20 threads. It asserts 5 enrolled, 3 waitlisted and 12 rejected learners, plus exact result counts and invariants 1 to 7.
+- Added section 10.2, the mixed drop and enroll test. It uses drops of 1 to 3, racing re-enrolls of 1 to 3, enrolls of 9, 10 and 16, and a status reader that checks invariants on every snapshot. It asserts atomic drop and promote, FIFO promotion of 6, 7 and 8, no re-enrolled dropped learner, and invariants 1 to 7.
+- Proposed running both tests 50 times each, and a latch timeout so a deadlock fails instead of hangs.
+- Wrote no Java code.
+
+**Files / decisions informed:**
+
+- Files: `docs/DESIGN.md` (sections 8, 9, 10).
+- Decisions: duplicates are covered by a second request from each thread. "12 rejected" counts learners, not requests.
+
+**Decision:** Pending. To be marked after the author's review.
+
+**Verification:**
+
+- Worked through the expected counts by hand. With 15 eligible learners, 5 take seats and 3 take waitlist slots, which leaves 12 rejected (5 ineligible + 7 waitlist full). The 40 results add up (5+3+5+3+10+14).
+- Checked that the mixed test's deterministic asserts hold for every interleaving: only 3 seats open, and 6, 7 and 8 sit ahead of any newcomer.
 - Final check: author review of the pull request.
 
 ---

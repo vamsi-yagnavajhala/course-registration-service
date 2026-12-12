@@ -174,7 +174,7 @@ At most one seat opens per drop, so at most one learner is enrolled per call. Mo
 
 - **Persistence:** none. State lives in memory for the life of the CLI session (A10), as the assignment allows.
 - **Concurrency:** the CLI is single-threaded, so requests are naturally serialized. As a cheap safeguard, the public service methods (`enroll`, `drop`, `status`) are `synchronized` on the service instance. Each operation, including drop plus promote, is then atomic, and invariants 1 to 7 hold under concurrent calls. `status()` returns a copied snapshot so callers never see a partial update.
-- One focused concurrency test checks this (section 10). A finer-grained locking scheme is not justified for one offering of 5 seats.
+- Two concurrency tests check this (section 10): a parallel enroll test and a mixed drop-and-enroll test. A finer-grained locking scheme is not justified for one offering of 5 seats.
 
 ## 9. Error handling, validation and message catalog
 
@@ -184,7 +184,7 @@ At most one seat opens per drop, so at most one learner is enrolled per call. Mo
 - An ID that is not a whole number is echoed back as `<input> is not registered as a learner.` (for example `abc is not registered as a learner.`), the same message as a number that is not in the registry. A missing ID gives `Learner ID is required.` An unknown command gives `Unknown command. Use: enroll <id>, drop <id>, status, help, exit.`
 - The service validates the ID against the registry (`NOT_REGISTERED`) before any other check.
 - **Enroll** checks run in this order, and the first failure wins: not registered, dropped earlier, already enrolled, already waitlisted, prerequisite, then capacity (seat, then waitlist slot, then waitlist full).
-- **Drop** checks run in this order: not registered, already dropped, enrolled, waitlisted, otherwise not registered in the course.
+- **Drop** checks run in this order: not registered, already dropped, enrolled, waitlisted, otherwise not enrolled or waitlisted.
 
 ### Central message catalog (`Outcome` enum)
 
@@ -208,7 +208,7 @@ The service returns the outcome plus its arguments, and `RegistrationResult` for
 | `ALREADY_WAITLISTED` | ERROR | no | `Learner %d (%s) is already on the waitlist.` |
 | `PREVIOUSLY_DROPPED` | ERROR | no | `Learner %d (%s) dropped earlier and cannot re-enroll.` |
 | `ALREADY_DROPPED` | ERROR | no | `Learner %d (%s) has already dropped.` |
-| `NOT_ENROLLED_NOR_WAITLISTED` | ERROR | no | `Learner %d (%s) is not enrolled or waitlisted.` |
+| `NOT_ENROLLED_OR_WAITLISTED` | ERROR | no | `Learner %d (%s) is not enrolled or waitlisted.` |
 | `NOT_REGISTERED` | ERROR | no | `%s is not registered as a learner.` (an ID outside the registry, or input that is not a whole number) |
 | `MISSING_LEARNER_ID` | ERROR | no | `Learner ID is required.` |
 | `UNKNOWN_COMMAND` | ERROR | no | `Unknown command. Use: enroll <id>, drop <id>, status, help, exit.` |
@@ -244,8 +244,34 @@ JUnit 5 tests, run with `mvn test`. Service tests build their own registry and s
 | Skip policy (A9, test-only) | A test `PrerequisiteRule` marks the head of the waitlist ineligible after it joined. On drop, that learner is removed with the `SKIPPED_INELIGIBLE` message, is not in the dropped set, and the next one is enrolled. |
 | Unexpected error | A service stub that throws makes the CLI print only `Something went wrong. Please try again.`, write the details to the diagnostics log, and keep reading commands. |
 | Invariants | A helper asserts invariants 1 to 7 after each step in the tests above. |
-| Concurrency | 15 threads (one per eligible learner, IDs 1 to 15) call `enroll` at once. Exactly 5 are enrolled, exactly 3 are waitlisted, 7 get `WAITLIST_FULL`, no duplicates. |
+| Concurrency: parallel enroll | See 10.1. |
+| Concurrency: mixed drop and enroll | See 10.2. |
 | CLI | Scripted input (enroll, drop, status, bad input, exit) via an in-memory stream. The test checks the printed lines, including status after success only. |
+
+### 10.1 Parallel enroll test
+
+- **Setup:** a fresh service. 20 threads, one per learner ID 1 to 20 (IDs 1 to 15 eligible, 16 to 20 ineligible). Each thread submits `enroll` for its ID **twice**, back to back, so every learner also sends a duplicate request.
+- **Start:** every thread waits on a shared `CountDownLatch(1)` and all are released together. A second `CountDownLatch(20)` waits for all of them to finish (with a timeout, so a deadlock fails the test instead of hanging it).
+- **Asserts, per learner:** exactly **5 enrolled**, **3 waitlisted** and **12 rejected** (the 5 ineligible learners, plus the 7 eligible learners who found the waitlist full). The enrolled and waitlisted learners all come from IDs 1 to 15.
+- **Asserts, on the 40 results:** every duplicate got `ALREADY_ENROLLED`, `ALREADY_WAITLISTED`, or the same rejection as the first request, so duplicates create no records. Expected counts: 5 `ENROLLED`, 3 `WAITLISTED`, 5 `ALREADY_ENROLLED`, 3 `ALREADY_WAITLISTED`, 10 `PREREQUISITE_NOT_MET`, 14 `WAITLIST_FULL`.
+- **Asserts:** invariants 1 to 7 hold on the final state.
+
+### 10.2 Mixed drop and enroll test
+
+- **Setup:** learners 1 to 5 enrolled, learners 6, 7 and 8 waitlisted, in that order. The course and the waitlist are both full.
+- **Concurrent threads** (all released together by a `CountDownLatch(1)`, and all awaited with a `CountDownLatch` and a timeout):
+  - `drop` 1, 2 and 3 (enrolled learners);
+  - `enroll` 1, 2 and 3 again (each racing its own drop);
+  - `enroll` 9 and 10 (eligible newcomers);
+  - `enroll` 16 (ineligible);
+  - one reader thread that calls `status()` in a loop and checks invariants 1 to 7 on every snapshot. This shows that no caller ever sees a drop without its promotion.
+- **Asserts after completion:**
+  - **Atomic drop and promote:** each of the 3 `DROPPED` results carries exactly one promotion line, and the reader never saw a free seat while the waitlist was non-empty.
+  - **FIFO promotion order:** learners 6, 7 and 8 are enrolled, in that order, and the promotion lines name 6, 7 and 8 in the order the drops completed. Learners 9 and 10 are never promoted, because 3 drops free exactly the 3 seats that 6, 7 and 8 take.
+  - **No dropped learner re-enrolled:** 1, 2 and 3 are in the dropped set and in neither enrolled nor waitlist. Each re-enroll attempt got `ALREADY_ENROLLED` (it ran before the drop) or `PREVIOUSLY_DROPPED` (it ran after).
+  - Final enrolled set is {4, 5, 6, 7, 8}. The waitlist holds only learners from {9, 10}, depending on whether each enroll ran before or after a slot opened. 16 was rejected with `PREREQUISITE_NOT_MET`.
+  - Invariants 1 to 7 hold on the final state.
+- Both concurrency tests run in a loop (for example 50 repetitions, each with a fresh service), to give more interleavings a chance to happen.
 
 ## 11. Build and run
 
