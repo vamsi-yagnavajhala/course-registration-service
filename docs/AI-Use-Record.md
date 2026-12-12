@@ -22,7 +22,8 @@ Recording starts from the prompt that followed the request to keep this record (
 | 4 | 2026-12-12 | Change invalid-ID message, centralize messages, recheck design | Edited | Author answered the open items (see prompt 5) |
 | 5 | 2026-12-12 | Answers to the recheck open items | Accepted | Author reviewed `docs/DESIGN.md` (see prompt 6) |
 | 6 | 2026-12-12 | Change skip, not-enrolled and unexpected-error outcomes | Accepted | Author reviewed `docs/DESIGN.md` (see prompt 7) |
-| 7 | 2026-12-12 | Rename outcome, expand concurrency tests | Pending review | Author review of `docs/DESIGN.md` |
+| 7 | 2026-12-12 | Rename outcome, expand concurrency tests | Edited | Author rewrote the 10.2 FIFO assertion by hand (see prompt 8) |
+| 8 | 2026-12-12 | Record the manual 10.2 edit, final review, lock design | Accepted (design locked) | Full reread of `docs/DESIGN.md`; author lock decision |
 
 ---
 
@@ -313,13 +314,59 @@ Attachment: the assignment PDF, "Focused AI-Assisted Engineering Assessment: Cou
 - Files: `docs/DESIGN.md` (sections 8, 9, 10).
 - Decisions: duplicates are covered by a second request from each thread. "12 rejected" counts learners, not requests.
 
-**Decision:** Pending. To be marked after the author's review.
+**Decision:** Edited. The author accepted the rename and both tests, but rewrote the "FIFO promotion order" assertion in section 10.2 by hand (commit `4d1ef82`). The AI version asserted that promotions happen in the order the drops completed. The author's version asserts that the final enrolled order is 4, 5, 6, 7, 8, that the promotions name exactly 6, 7 and 8 once each, and that on every reader snapshot the enrolled members of {6, 7, 8} are a prefix of [6, 7, 8] with the waitlisted members as the matching suffix. See prompt 8.
 
 **Verification:**
 
 - Worked through the expected counts by hand. With 15 eligible learners, 5 take seats and 3 take waitlist slots, which leaves 12 rejected (5 ineligible + 7 waitlist full). The 40 results add up (5+3+5+3+10+14).
 - Checked that the mixed test's deterministic asserts hold for every interleaving: only 3 seats open, and 6, 7 and 8 sit ahead of any newcomer.
 - Final check: author review of the pull request.
+
+---
+
+## Prompt 8
+
+**Date:** 2026-12-12
+
+**Prompt:**
+
+> I made a manual update to the design file under Section 10.2 .
+>
+> Old:
+> FIFO promotion order: learners 6, 7 and 8 are enrolled, in that order, and the promotion lines name 6, 7 and 8 in the order the drops completed. Learners 9 and 10 are never promoted, because 3 drops free exactly the 3 seats that 6, 7 and 8 take.
+>
+> New:
+>
+> FIFO promotion order: the final status() lists enrolled learners as 4, 5, 6, 7, 8, in that order. Across the 3 drop results, the promotion lines name exactly 6, 7 and 8, each once. On every reader snapshot, the enrolled members of {6, 7, 8} are a prefix of [6, 7, 8] and the waitlisted members are the matching suffix. Learners 9 and 10 are never promoted, because 3 drops free exactly the 3 seats that 6, 7 and 8 take.
+>
+> Make a note of this manual change in AI usage, Review the design doc one time and we can lock the design.
+>
+> Don't start the coding effort yet, I will give you a separate prompt for coding
+
+**Manual change by the author (not AI):** commit `4d1ef82` ("Update DESIGN.md"), one line in section 10.2, as quoted above. Reason: the AI's assertion tied promotion order to drop completion order. The author's version checks FIFO by state (final order, and a prefix/suffix property on every snapshot), which is a stronger and more checkable test.
+
+**AI response / summary:**
+
+- Pulled the author's commit and checked the new assertion. Walking through the interleavings by hand, it holds: each drop moves the waitlist head into the enrolled set, so the enrolled part of [6, 7, 8] always grows from the front.
+- Final review of the whole document. Fixes made:
+  - Removed the "FIFO promotion order:" label that appeared twice in the author's edit.
+  - Changed `RegistrationResult.extraMessages` (a list of strings) to `followUps` (a list of `RegistrationResult` with outcome and learner ID). This lets the 10.2 test check promoted learner IDs without parsing message text. To match, "promotion lines" in 10.2 now reads "promotion follow-ups". The meaning of the author's sentence is unchanged.
+  - Split a misplaced sentence about state safety into its own bullet in section 9, and fixed the alignment of the component diagram.
+- Marked the design **locked** at the top of `docs/DESIGN.md`. Added a Documentation section to `README.md` linking the design doc and this record, as the author asked once the design was final.
+- Wrote no Java code.
+
+**Files / decisions informed:**
+
+- Files: `docs/DESIGN.md` (status line, sections 3, 4, 9, 10.2), `README.md` (Documentation links), `docs/AI-Use-Record.md`.
+- Decisions: design locked; FIFO checked by state, not by timing; drop results carry structured follow-ups.
+
+**Decision:** Accepted. The author asked for the design to be locked after this review.
+
+**Verification:**
+
+- Reread `docs/DESIGN.md` end to end against the PDF's design-spec deliverables and acceptance criteria, and against the author's answers in prompts 2 to 8.
+- Rechecked the arithmetic in 10.1 (5 + 3 + 12 = 20 learners; 40 results) and the deterministic asserts in 10.2.
+- Searched for leftover names (`extraMessages`, `NOT_ENROLLED_NOR`, `not found`). None remain.
 
 ---
 

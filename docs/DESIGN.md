@@ -1,6 +1,6 @@
 # Design: Course Waitlist Service (CS201)
 
-Status: design under review. No code has been written yet.
+Status: **locked** on 2026-12-12 after author review. Implementation has not started.
 
 ## 1. Overview and scope
 
@@ -38,10 +38,10 @@ The learner registry data (which learners have which courses) is listed in a sep
 ```
  stdin/stdout
      |
- +---v-----------+      +----------------------+      +-----------------+
- | RegistrationCli| ---> | RegistrationService  | ---> | LearnerRegistry |
- | (parse, print) |      | (rules, state)       |      | (seeded, fixed) |
- +---------------+       +----------------------+      +-----------------+
+ +---v------------+     +----------------------+     +-----------------+
+ | RegistrationCli | --> | RegistrationService  | --> | LearnerRegistry |
+ | (parse, print)  |     | (rules, state)       |     | (seeded, fixed) |
+ +-----------------+     +----------------------+     +-----------------+
                                |   uses
                                v
                          PrerequisiteRule
@@ -64,7 +64,7 @@ Suggested package layout: `com.courseregistration.cli`, `com.courseregistration.
 | Offering state, inside `RegistrationService` | `LinkedHashSet<Integer> enrolled` | Enrollment order kept for display. |
 | | `LinkedHashSet<Integer> waitlist` | Insertion order is the FIFO order. Gives O(1) "contains", O(1) removal from the middle (a waitlisted learner dropping), and the head via the iterator. |
 | | `Set<Integer> dropped` | Learners who have dropped. Blocks re-enrollment (A6). |
-| `RegistrationResult` | `Outcome outcome`, `String message`, `List<String> extraMessages` | `message` is built from the outcome's template (section 9). `extraMessages` holds the promotion or skip lines produced by a drop. |
+| `RegistrationResult` | `Outcome outcome`, `int learnerId` (when known), `String message`, `List<RegistrationResult> followUps` | `message` is built from the outcome's template (section 9). `followUps` holds the promotion (`ENROLLED`) or skip (`SKIPPED_INELIGIBLE`) results produced by a drop, so tests can check which learner was promoted without parsing text. |
 | `Outcome` (enum) | One constant per result, each carrying its message template, its type (success, info or error) and whether status is printed after it | The single central place for every user-facing message. Full list in section 9. Tests assert on the outcome and the message. |
 
 A learner's place is derived from the three sets: in `enrolled`, in `waitlist`, in `dropped`, or in none of them.
@@ -222,7 +222,8 @@ The status block lines (`CS201 status:`, `Enrolled (%d/%d): %s.`, `Waitlist (%d/
 
 - Expected cases never throw. The service returns a `RegistrationResult` for every rule in sections 2 and 5.
 - **When `UNEXPECTED_ERROR` appears:** only when a bug throws an exception nobody planned for, such as a `NullPointerException` or `IllegalStateException` from a coding mistake. It never appears for any rule or input case in sections 2, 5 or this section, because each of those has its own outcome. A user following the rules should never see it. The CLI loop catches such an exception, prints only the generic `UNEXPECTED_ERROR` message, and keeps the session running. No exception message, class name or stack trace is shown on the CLI.
-- **Diagnostics:** the technical details (exception type, message, stack trace, and the command that triggered it) are written with `java.util.logging` to a diagnostics log file, `logs/course-registration.log`, and never to the CLI output. `java.util.logging` is part of the JDK, so no extra dependency is needed. The `logs/` folder will be git-ignored. Service state is never left half-changed, because each operation checks everything before it changes any set.
+- **Diagnostics:** the technical details (exception type, message, stack trace, and the command that triggered it) are written with `java.util.logging` to a diagnostics log file, `logs/course-registration.log`, and never to the CLI output. `java.util.logging` is part of the JDK, so no extra dependency is needed. The `logs/` folder will be git-ignored.
+- Service state is never left half-changed, because each operation runs all its checks before it changes any set.
 - Programming errors, such as a `null` registry passed to a constructor, throw `IllegalArgumentException` at start-up. These are not user-facing.
 
 ## 10. Testing strategy
@@ -266,8 +267,8 @@ JUnit 5 tests, run with `mvn test`. Service tests build their own registry and s
   - `enroll` 16 (ineligible);
   - one reader thread that calls `status()` in a loop and checks invariants 1 to 7 on every snapshot. This shows that no caller ever sees a drop without its promotion.
 - **Asserts after completion:**
-  - **Atomic drop and promote:** each of the 3 `DROPPED` results carries exactly one promotion line, and the reader never saw a free seat while the waitlist was non-empty.
-  - **FIFO promotion order:** FIFO promotion order: the final status() lists enrolled learners as 4, 5, 6, 7, 8, in that order. Across the 3 drop results, the promotion lines name exactly 6, 7 and 8, each once. On every reader snapshot, the enrolled members of {6, 7, 8} are a prefix of [6, 7, 8] and the waitlisted members are the matching suffix. Learners 9 and 10 are never promoted, because 3 drops free exactly the 3 seats that 6, 7 and 8 take.
+  - **Atomic drop and promote:** each of the 3 `DROPPED` results carries exactly one `ENROLLED` follow-up, and the reader never saw a free seat while the waitlist was non-empty.
+  - **FIFO promotion order:** the final status() lists enrolled learners as 4, 5, 6, 7, 8, in that order. Across the 3 drop results, the promotion follow-ups name exactly 6, 7 and 8, each once. On every reader snapshot, the enrolled members of {6, 7, 8} are a prefix of [6, 7, 8] and the waitlisted members are the matching suffix. Learners 9 and 10 are never promoted, because 3 drops free exactly the 3 seats that 6, 7 and 8 take.
   - **No dropped learner re-enrolled:** 1, 2 and 3 are in the dropped set and in neither enrolled nor waitlist. Each re-enroll attempt got `ALREADY_ENROLLED` (it ran before the drop) or `PREVIOUSLY_DROPPED` (it ran after).
   - Final enrolled set is {4, 5, 6, 7, 8}. The waitlist holds only learners from {9, 10}, depending on whether each enroll ran before or after a slot opened. 16 was rejected with `PREREQUISITE_NOT_MET`.
   - Invariants 1 to 7 hold on the final state.
