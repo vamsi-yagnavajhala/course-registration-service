@@ -634,12 +634,18 @@ Attachment: the assignment PDF, "Focused AI-Assisted Engineering Assessment: Cou
 - Logged this request as entry 14, marked "Pending review" because the author has not set its decision yet.
 - Merged the pull request (PR 3) into `main` after committing this change to it. Changed no code.
 
+**Hand edits by the author after this entry:**
+
+- Marked this entry Accepted.
+- Added the "Found during implementation" limitations to `docs/DESIGN.md` section 12, as suggested by Claude in a separate chat, reviewed and applied by hand.
+- Reran `mvn clean test`: 158 tests, 0 failures.
+
 **Files / decisions informed:**
 
-- Files: `docs/AI-Use-Record.md`.
+- Files: `docs/AI-Use-Record.md`; `docs/DESIGN.md` (section 12, hand edit).
 - Decisions: prompt 13 is Accepted; PR 3 is merged into `main`.
 
-**Decision:** Pending review.
+**Decision:** Accepted.
 
 **Verification:**
 
