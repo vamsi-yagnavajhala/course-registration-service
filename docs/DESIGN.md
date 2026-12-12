@@ -53,7 +53,7 @@ The learner registry data (which learners have which courses) is listed in a sep
 - **`LearnerRegistry`** is a read-only lookup of learners by ID.
 - **`PrerequisiteRule`** answers "does this learner meet the prerequisite?" (CS101 and CS102). It is one small class, not a policy engine. The service takes it in its constructor so a test can swap in a different rule to exercise A9.
 
-Suggested package layout: `com.courseregistration.cli`, `com.courseregistration.service`, `com.courseregistration.model`.
+Suggested package layout: `com.courseregistration.cli`, `com.courseregistration.service`, `com.courseregistration.model`, `com.courseregistration.message` (the central `Outcome` message catalog, section 9).
 
 ## 4. Data model
 
@@ -64,8 +64,8 @@ Suggested package layout: `com.courseregistration.cli`, `com.courseregistration.
 | Offering state, inside `RegistrationService` | `LinkedHashSet<Integer> enrolled` | Enrollment order kept for display. |
 | | `LinkedHashSet<Integer> waitlist` | Insertion order is the FIFO order. Gives O(1) "contains", O(1) removal from the middle (a waitlisted learner dropping), and the head via the iterator. |
 | | `Set<Integer> dropped` | Learners who have dropped. Blocks re-enrollment (A6). |
-| `RegistrationResult` | `Outcome outcome`, `String message`, `List<String> extraMessages` | `extraMessages` holds the promotion or skip lines produced by a drop. |
-| `Outcome` (enum) | `ENROLLED`, `WAITLISTED`, `DROPPED`, `NOT_FOUND`, `INVALID_ID`, `PREREQUISITE_NOT_MET`, `ALREADY_ENROLLED`, `ALREADY_WAITLISTED`, `PREVIOUSLY_DROPPED`, `WAITLIST_FULL`, `NOT_REGISTERED_IN_COURSE` | Tests assert on the outcome and the message. |
+| `RegistrationResult` | `Outcome outcome`, `String message`, `List<String> extraMessages` | `message` is built from the outcome's template (section 9). `extraMessages` holds the promotion or skip lines produced by a drop. |
+| `Outcome` (enum) | One constant per result, each carrying its message template, its type (success, info or error) and whether status is printed after it | The single central place for every user-facing message. Full list in section 9. Tests assert on the outcome and the message. |
 
 A learner's place is derived from the three sets: in `enrolled`, in `waitlist`, in `dropped`, or in none of them.
 
@@ -106,7 +106,8 @@ Every message ends with a period. A learner appears as `Learner <id> (<name>)`, 
 | Already waitlisted | `Learner 7 (learner_7) is already on the waitlist.` | None |
 | Dropped earlier | `Learner 3 (learner_3) dropped earlier and cannot re-enroll.` | None |
 | ID not in registry | `Learner 25 not found.` | None |
-| ID missing or not a number | `Invalid learner ID.` | None |
+| ID not a whole number (for example `abc`) | `abc is not registered.` | None |
+| ID missing (`enroll` alone) | `Learner ID is required.` | None |
 
 **drop**
 
@@ -117,7 +118,7 @@ Every message ends with a period. A learner appears as `Learner <id> (<name>)`, 
 | Waitlisted | `Learner 7 (learner_7) is dropped.` | Moved from `waitlist` to `dropped`, no promotion |
 | Already dropped | `Learner 3 (learner_3) has already dropped.` | None |
 | In registry but neither enrolled nor waitlisted | `Learner 4 (learner_4) is not enrolled or waitlisted.` | None |
-| ID not in registry / invalid | `Learner 25 not found.` / `Invalid learner ID.` | None |
+| ID not in registry / not a whole number / missing | `Learner 25 not found.` / `abc is not registered.` / `Learner ID is required.` | None |
 
 The word "promoted" is not printed. A promoted learner is reported with the normal "is enrolled." line.
 
@@ -175,13 +176,54 @@ At most one seat opens per drop, so at most one learner is enrolled per call. Mo
 - **Concurrency:** the CLI is single-threaded, so requests are naturally serialized. As a cheap safeguard, the public service methods (`enroll`, `drop`, `status`) are `synchronized` on the service instance. Each operation, including drop plus promote, is then atomic, and invariants 1 to 7 hold under concurrent calls. `status()` returns a copied snapshot so callers never see a partial update.
 - One focused concurrency test checks this (section 10). A finer-grained locking scheme is not justified for one offering of 5 seats.
 
-## 9. Error handling and validation
+## 9. Error handling, validation and message catalog
 
-- The CLI parses input. A missing or non-numeric ID gives `Invalid learner ID.` An unknown command gives `Unknown command. Use: enroll <id>, drop <id>, status, help, exit.` Blank lines are ignored. Commands are case-insensitive and surrounding spaces are trimmed.
+### Validation
+
+- The CLI parses input. Commands are case-insensitive, surrounding spaces are trimmed, and blank lines are ignored.
+- An ID that is not a whole number is echoed back as `<input> is not registered.` (for example `abc is not registered.`). A missing ID gives `Learner ID is required.` An unknown command gives `Unknown command. Use: enroll <id>, drop <id>, status, help, exit.`
 - The service validates the ID against the registry (`NOT_FOUND`) before any other check.
 - **Enroll** checks run in this order, and the first failure wins: not found, dropped earlier, already enrolled, already waitlisted, prerequisite, then capacity (seat, then waitlist slot, then waitlist full).
 - **Drop** checks run in this order: not found, already dropped, enrolled, waitlisted, otherwise not registered in the course.
-- No exceptions reach the user for expected cases. Every expected case returns a `RegistrationResult`. Unexpected exceptions are caught in the CLI loop, reported in one line, and the session continues.
+
+### Central message catalog (`Outcome` enum)
+
+Every message the user can see, whether success, info or error, is defined in one place: the `Outcome` enum in `com.courseregistration.message`. Nothing else in the code holds message text. Each constant carries:
+
+- `template`: the message text, with `%s`/`%d` placeholders for the learner ID, name or position;
+- `type`: `SUCCESS`, `INFO` or `ERROR`;
+- `showStatus`: whether the CLI prints the status block after it.
+
+The service returns the outcome plus its arguments, and `RegistrationResult` formats the message from the template. The CLI uses the same enum for its own messages. Tests compare against the enum's templates, so changing a message's wording needs a change in one place only.
+
+| Outcome | Type | Status? | Template (as decided in section 5) |
+|---------|------|---------|-------------------------------------|
+| `ENROLLED` | SUCCESS | yes | `Learner %d (%s) is enrolled.` (also used for promotion) |
+| `WAITLISTED` | SUCCESS | yes | `Learner %d (%s) is added to the waitlist (position %d).` |
+| `DROPPED` | SUCCESS | yes | `Learner %d (%s) is dropped.` |
+| `SKIPPED_INELIGIBLE` | INFO | no (appended to a drop) | `Learner %d (%s) is removed from the waitlist: prerequisite not met.` |
+| `WAITLIST_FULL` | ERROR | no | `Waitlist is full. Learner %d (%s) is not enrolled or waitlisted.` |
+| `PREREQUISITE_NOT_MET` | ERROR | no | `Learner %d (%s) does not meet the prerequisite (CS101 and CS102).` |
+| `ALREADY_ENROLLED` | ERROR | no | `Learner %d (%s) is already enrolled.` |
+| `ALREADY_WAITLISTED` | ERROR | no | `Learner %d (%s) is already on the waitlist.` |
+| `PREVIOUSLY_DROPPED` | ERROR | no | `Learner %d (%s) dropped earlier and cannot re-enroll.` |
+| `ALREADY_DROPPED` | ERROR | no | `Learner %d (%s) has already dropped.` |
+| `NOT_REGISTERED_IN_COURSE` | ERROR | no | `Learner %d (%s) is not enrolled or waitlisted.` |
+| `NOT_FOUND` | ERROR | no | `Learner %d not found.` |
+| `INVALID_LEARNER_ID` | ERROR | no | `%s is not registered.` |
+| `MISSING_LEARNER_ID` | ERROR | no | `Learner ID is required.` |
+| `UNKNOWN_COMMAND` | ERROR | no | `Unknown command. Use: enroll <id>, drop <id>, status, help, exit.` |
+| `HELP` | INFO | no | `Commands: enroll <id>, drop <id>, status, help, exit.` |
+| `GOODBYE` | INFO | no | `Goodbye.` |
+| `UNEXPECTED_ERROR` | ERROR | no | `Something went wrong: %s. Please try again.` |
+
+The status block lines (`CS201 status:`, `Enrolled (%d/%d): %s.`, `Waitlist (%d/%d): %s.`, `none`) are also kept as constants in the same package, so all user-facing text stays in one place.
+
+### Exception handling
+
+- Expected cases never throw. The service returns a `RegistrationResult` for every rule in sections 2 and 5.
+- The CLI loop catches any unexpected exception, prints `UNEXPECTED_ERROR` with the exception's message, and keeps the session running. Service state is never left half-changed, because each operation checks everything before it changes any set.
+- Programming errors, such as a `null` registry passed to a constructor, throw `IllegalArgumentException` at start-up. These are not user-facing.
 
 ## 10. Testing strategy
 
@@ -194,13 +236,14 @@ JUnit 5 tests, run with `mvn test`. Service tests build their own registry and s
 | Duplicate requests | Re-enrolling an enrolled learner, and re-enrolling a waitlisted learner, create no duplicate and change nothing. |
 | FIFO promotion | Waitlist 6, 7, 8. Dropping an enrolled learner enrolls 6, then 7 on the next drop. |
 | Prerequisite failure | Learners with only CS101, only CS102, or neither are rejected and not waitlisted. |
-| Invalid or repeated drops | Unknown ID, a learner never in the course, a second drop of the same learner: each gives its message and leaves state unchanged. |
+| Invalid or repeated drops | Unknown ID, non-numeric ID, missing ID, a learner never in the course, a second drop of the same learner: each gives its message and leaves state unchanged. |
+| Message catalog | Each `Outcome` template ends with a period, and every message the CLI prints comes from an `Outcome` or a status constant. |
 | Re-enroll after drop | A dropped enrolled learner, and a dropped waitlisted learner, cannot enroll again. |
 | Waitlist reopens (A7) | A learner rejected for a full waitlist can join after a waitlisted learner drops. |
 | Drop from waitlist | Removes the learner, no promotion, positions of later learners move up. |
 | Skip policy (A9, test-only) | A test `PrerequisiteRule` marks the head of the waitlist ineligible after it joined. On drop, that learner is removed and the next one is enrolled. |
 | Invariants | A helper asserts invariants 1 to 7 after each step in the tests above. |
-| Concurrency | 20 threads call `enroll` at once for different eligible learners. Exactly 5 are enrolled, exactly 3 are waitlisted, no duplicates. |
+| Concurrency | 15 threads (one per eligible learner, IDs 1 to 15) call `enroll` at once. Exactly 5 are enrolled, exactly 3 are waitlisted, 7 get `WAITLIST_FULL`, no duplicates. |
 | CLI | Scripted input (enroll, drop, status, bad input, exit) via an in-memory stream. The test checks the printed lines, including status after success only. |
 
 ## 11. Build and run

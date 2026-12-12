@@ -17,7 +17,8 @@ Recording starts from the prompt that followed the request to keep this record (
 |---|------|----------------|----------|--------------|
 | 1 | 2026-12-12 | Use the public GitHub repo for the project | Pending review | PR review of `docs/AI-Use-Record.md` |
 | 2 | 2026-12-12 | Generate a design doc from the assignment and my design decisions | Edited | Author reviewed the gap list and outline (see prompt 3) |
-| 3 | 2026-12-12 | Answers to the gap questions and outline changes | Pending review | PR review of `docs/DESIGN.md` |
+| 3 | 2026-12-12 | Answers to the gap questions and outline changes | Edited | Author reviewed `docs/DESIGN.md` (see prompt 4) |
+| 4 | 2026-12-12 | Change invalid-ID message, centralize messages, recheck design | Pending review | Doc rechecked against the PDF and author inputs; author review |
 
 ---
 
@@ -132,12 +133,49 @@ Attachment: the assignment PDF, "Focused AI-Assisted Engineering Assessment: Cou
 - Left the registry table out of the design. The design refers to `docs/LEARNER-REGISTRY.md`, to be added during implementation, and states that the registry is seeded in the CLI program at start-up.
 - Proposed `synchronized` service methods plus one concurrency test. Wrote no Java code.
 
-**Decision:** Pending. To be marked accepted, edited, or rejected after review of `docs/DESIGN.md`.
+**Decision:** Edited. The author approved most of the design. They replaced `Invalid learner ID.` with `<learnerId> is not registered.` and asked for every message to be planned in one central place. See prompt 4.
 
 **Verification:**
 
 - Checked each of the author's 8 answers and both outline changes against the document by hand.
 - Checked that each assignment deliverable for the design specification (service boundary, data/API design, invariants, promotion rule, concurrency/persistence, assumptions and trade-offs) has a section, and that each AC6 test scenario maps to a planned test.
+- Final check: author review of the pull request.
+
+---
+
+## Prompt 4
+
+**Date:** 2026-12-12
+
+**Prompt:**
+
+> I have reviewed the design document and most of the design looks good.
+>
+> Implement below suggestions
+>
+> I don't like the message 'Invalid learner ID', instead of '<learnerId> is not registered'
+>
+> Regarding error messages display and exception handling, I would like to have centralized location (like Outcome enum) which can give us all info and error messages at a centralized location. Don't make any design changes related to messages or flows already decided, just have a plan to add them at centralized location.
+>
+> Recheck the design document once again with my inputs and pdf attached after above changes, and prompt me if you find any discrepancies or open items I didn't consider or missed.
+>
+> Don't implement any of this design yet, as we are still reviewing and finalizing the design.
+
+**AI response / summary:**
+
+- Changed the non-numeric ID message to `<input> is not registered.` (for example `abc is not registered.`). Split out a missing ID as `Learner ID is required.`, a new message for the author to confirm.
+- Rewrote section 9 as "Error handling, validation and message catalog". The `Outcome` enum (package `com.courseregistration.message`) holds every user-facing template, its type (success, info, error) and whether status follows. Status-block text sits as constants in the same package. Kept every already-decided message and flow unchanged.
+- Added an exception-handling plan: expected cases never throw, the CLI catches unexpected exceptions and keeps running, and constructor misuse throws `IllegalArgumentException`.
+- Recheck found and fixed one error in the doc: the concurrency test needed 20 eligible learners, but only 15 exist. It now uses 15 threads (5 enrolled, 3 waitlisted, 7 waitlist full).
+- Raised open items for the author: "not found" and "not registered" wording overlap, new messages (missing ID, skip, unexpected error, help, goodbye), whether status follows a waitlist result, the missing rubric file named in the PDF, the record's "files or decisions informed" field, and where the limitations summary lives.
+- Wrote no Java code.
+
+**Decision:** Pending. Waiting on the author's answers to the open items.
+
+**Verification:**
+
+- Reread `docs/DESIGN.md` against every acceptance criterion, deliverable and candidate expectation in the PDF, and against the author's answers in prompts 2 to 4.
+- Checked that no template in section 9 changed wording from section 5 other than the requested invalid-ID message.
 - Final check: author review of the pull request.
 
 ---
