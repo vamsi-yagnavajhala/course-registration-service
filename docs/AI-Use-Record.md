@@ -22,12 +22,14 @@ Recording starts from the prompt that followed the request to keep this record (
 | [4](#prompt-4) | 2026-12-12 | Change invalid-ID message, centralize messages, recheck design | Edited | Author answered the open items (see prompt 5) |
 | [5](#prompt-5) | 2026-12-12 | Answers to the recheck open items | Accepted | Author reviewed `docs/DESIGN.md` (see prompt 6) |
 | [6](#prompt-6) | 2026-12-12 | Change skip, not-enrolled and unexpected-error outcomes | Accepted | Author reviewed `docs/DESIGN.md` (see prompt 7) |
-| [7](#prompt-7) | 2026-12-12 | Rename outcome, expand concurrency tests | Edited | Author rewrote the 10.2 FIFO assertion by hand (see prompt 8) |
-| [8](#prompt-8) | 2026-12-12 | Record the manual 10.2 edit, final review, lock design | Accepted (design locked) | Full reread of `docs/DESIGN.md`; author lock decision |
+| [7](#prompt-7) | 2026-12-12 | Rename outcome, expand concurrency tests | Edited | Replacement 10.2 FIFO assertion suggested by Claude in a separate chat; author reviewed it and applied it by hand (see prompt 8) |
+| [8](#prompt-8) | 2026-12-12 | Record the hand-applied 10.2 edit, final review, lock design | Accepted (design locked) | Full reread of `docs/DESIGN.md`; author lock decision |
 | [9](#prompt-9) | 2026-12-12 | Implement the locked design (code, tests, docs) | Edited | `mvn clean package` (149 tests, 0 failures); scripted jar session; mutation check of the concurrency tests |
 | [10](#prompt-10) | 2026-12-12 | Approve the open choices, commit the code to the PR | Accepted | `git status`, `mvn clean package` before committing; push result |
 | [11](#prompt-11) | 2026-12-12 | Code review changes: quiet optional diagnostics, learner label, help at start | Edited | `mvn clean package` (158 tests, 0 failures); jar run with normal and unusable log path |
 | [12](#prompt-12) | 2026-12-12 | Final test-coverage check, record updates, merge request | Accepted | Test names checked against the assessment list; last `mvn clean package` (158 tests, 0 failures) |
+| [13](#prompt-13) | 2026-12-12 | Credit the 10.2 change to the separate Claude chat | Accepted | Searched the record for the old wording; PR review |
+| [14](#prompt-14) | 2026-12-12 | Mark prompt 13 Accepted and merge the PR | Pending review | `git diff --stat`; PR merge result |
 
 ---
 
@@ -318,7 +320,7 @@ Attachment: the assignment PDF, "Focused AI-Assisted Engineering Assessment: Cou
 - Files: `docs/DESIGN.md` (sections 8, 9, 10).
 - Decisions: duplicates are covered by a second request from each thread. "12 rejected" counts learners, not requests.
 
-**Decision:** Edited. The author accepted the rename and both tests, but rewrote the "FIFO promotion order" assertion in section 10.2 by hand (commit `4d1ef82`). The AI version asserted that promotions happen in the order the drops completed. The author's version asserts that the final enrolled order is 4, 5, 6, 7, 8, that the promotions name exactly 6, 7 and 8 once each, and that on every reader snapshot the enrolled members of {6, 7, 8} are a prefix of [6, 7, 8] with the waitlisted members as the matching suffix. See prompt 8.
+**Decision:** Edited. The author accepted the rename and both tests, but replaced the "FIFO promotion order" assertion in section 10.2 (commit `4d1ef82`). The replacement wording was suggested by Claude in a separate chat; the author reviewed it and applied it by hand. The earlier version asserted that promotions happen in the order the drops completed. The replacement asserts that the final enrolled order is 4, 5, 6, 7, 8, that the promotions name exactly 6, 7 and 8 once each, and that on every reader snapshot the enrolled members of {6, 7, 8} are a prefix of [6, 7, 8] with the waitlisted members as the matching suffix. See prompt 8.
 
 **Verification:**
 
@@ -347,7 +349,7 @@ Attachment: the assignment PDF, "Focused AI-Assisted Engineering Assessment: Cou
 >
 > Don't start the coding effort yet, I will give you a separate prompt for coding
 
-**Manual change by the author (not AI):** commit `4d1ef82` ("Update DESIGN.md"), one line in section 10.2, as quoted above. Reason: the AI's assertion tied promotion order to drop completion order. The author's version checks FIFO by state (final order, and a prefix/suffix property on every snapshot), which is a stronger and more checkable test.
+**Suggested by Claude in a separate chat; author reviewed it and applied it by hand:** commit `4d1ef82` ("Update DESIGN.md"), one line in section 10.2, as quoted above. The wording came from a separate Claude chat, and the author typed it in. Reason: the earlier assertion tied promotion order to drop completion order. The new wording checks FIFO by state (final order, and a prefix/suffix property on every snapshot), which is a stronger and more checkable test.
 
 **AI response / summary:**
 
@@ -584,6 +586,65 @@ Attachment: the assignment PDF, "Focused AI-Assisted Engineering Assessment: Cou
 - Listed the executed tests from the last `mvn clean package` run (158 executions, 0 failures, no source changes since) and matched each PDF scenario to its test methods.
 - Checked the table links resolve to the `## Prompt N` headings (GitHub anchors `#prompt-N`).
 - Final check: PR review.
+
+---
+
+## Prompt 13
+
+**Date:** 2026-12-12
+
+**Prompt:**
+
+> Make below changes in AI-Usage
+> Credit the 10.2 change properly. Prompt 8 calls the 10.2 edit a "Manual change " and describes it as the author's version. This wording actually came from this separate Claude chat, and I typed it in by hand. Change the note to something like "suggested by Claude in a separate chat; author reviewed it and applied it by hand".
+
+**AI response / summary:**
+
+- Changed the note in prompt 8 from "Manual change by the author (not AI)" to "Suggested by Claude in a separate chat; author reviewed it and applied it by hand", and reworded the reason so the new text is no longer called "the author's version".
+- Made the same correction in the two other places that described the 10.2 edit as the author's own rewrite: the decision text of prompt 7 and its summary table row. Also renamed the table title of prompt 8 from "the manual 10.2 edit" to "the hand-applied 10.2 edit".
+- Left the quoted prompt text in prompt 8 exactly as the author typed it, since it records the prompt as sent.
+- The earlier pull request (PR 2) was already merged, so made this change on a new branch from `main`, in a new pull request. Changed no code.
+
+**Files / decisions informed:**
+
+- Files: `docs/AI-Use-Record.md`.
+- Decisions: the 10.2 assertion is credited to a separate Claude chat, reviewed and applied by hand by the author.
+
+**Decision:** Accepted. The author asked for the entry to be marked Accepted and the pull request merged (see prompt 14).
+
+**Verification:**
+
+- Searched the record for "manual", "by hand" and "author's version" and checked that every remaining match is either the quoted prompt text or unrelated.
+- Checked that only `docs/AI-Use-Record.md` changed (`git diff --stat`).
+- Final check: PR review.
+
+---
+
+## Prompt 14
+
+**Date:** 2026-12-12
+
+**Prompt:**
+
+> Mark Prompt 13 as Accepted and merge the PR
+
+**AI response / summary:**
+
+- Marked prompt 13 as Accepted in the summary table and in its entry.
+- Logged this request as entry 14, marked "Pending review" because the author has not set its decision yet.
+- Merged the pull request (PR 3) into `main` after committing this change to it. Changed no code.
+
+**Files / decisions informed:**
+
+- Files: `docs/AI-Use-Record.md`.
+- Decisions: prompt 13 is Accepted; PR 3 is merged into `main`.
+
+**Decision:** Pending review.
+
+**Verification:**
+
+- `git diff --stat` before committing: only `docs/AI-Use-Record.md` changed.
+- Checked that PR 3 had no conflicts and no review comments before merging.
 
 ---
 
